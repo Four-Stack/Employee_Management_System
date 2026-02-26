@@ -17,3 +17,13 @@ constraint FK_Employee_Department foreign key (DepartmentID) references Departme
 constraint CHK_Employee_Status CHECK (EmploymentStatus in ('Active','On Leave','Resigned'))
 );
 
+
+CREATE TABLE Attendance (
+AttendanceID int identity(1,1) primary key,
+EmployeeID int NOT NULL,
+AttendanceDate date NOT NULL,
+AttendanceStatus varchar(20) NOT NULL,
+constraint FK_Attendance_Employee foreign key (EmployeeID) references Employees(EmployeeID),
+constraint CHK_Attendance_Status CHECK (AttendanceStatus in ('Present','Absent','Late')),
+constraint UQ_Attendance UNIQUE (EmployeeID, AttendanceDate)
+);
