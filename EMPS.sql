@@ -65,3 +65,15 @@ HoursWorked decimal(5,2) NOT NULL CHECK (HoursWorked >= 0),
 HourlyRate decimal(10,2) NOT NULL CHECK (HourlyRate >= 0),
 constraint FK_Overtime_Employee foreign key (EmployeeID) references Employees(EmployeeID)
 );
+
+
+
+
+CREATE TABLE Deductions (
+DeductionID int identity(1,1) primary key,
+EmployeeID int NOT NULL,
+DeductionType varchar(50) NOT NULL,
+Amount decimal(10,2) NOT NULL CHECK (Amount >= 0),
+DeductionDate date NOT NULL,
+constraint FK_Deduction_Employee foreign key (EmployeeID) references Employees(EmployeeID)
+);
