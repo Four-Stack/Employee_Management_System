@@ -53,3 +53,15 @@ constraint FK_Leave_Type foreign key (LeaveTypeID) references LeaveTypes(LeaveTy
 constraint CHK_Leave_Status CHECK (LeaveStatus in ('Approved','Pending','Rejected')),
 constraint CHK_Leave_Dates CHECK (EndDate >= StartDate)
 );
+
+
+
+
+CREATE TABLE Overtime (
+OvertimeID int identity(1,1) primary key,
+EmployeeID int NOT NULL,
+OvertimeDate date NOT NULL,
+HoursWorked decimal(5,2) NOT NULL CHECK (HoursWorked >= 0),
+HourlyRate decimal(10,2) NOT NULL CHECK (HourlyRate >= 0),
+constraint FK_Overtime_Employee foreign key (EmployeeID) references Employees(EmployeeID)
+);
