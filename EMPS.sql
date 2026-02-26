@@ -77,3 +77,20 @@ Amount decimal(10,2) NOT NULL CHECK (Amount >= 0),
 DeductionDate date NOT NULL,
 constraint FK_Deduction_Employee foreign key (EmployeeID) references Employees(EmployeeID)
 );
+
+
+
+
+CREATE TABLE Payroll (
+PayrollID int identity(1,1) primary key,
+EmployeeID int NOT NULL,
+SalaryMonth int NOT NULL CHECK (SalaryMonth between 1 and 12),
+SalaryYear int NOT NULL CHECK (SalaryYear >= 2000),
+BasicSalary decimal(10,2) NOT NULL CHECK (BasicSalary >= 0),
+OvertimePay decimal(10,2) NOT NULL default 0 CHECK (OvertimePay >= 0),
+TotalDeductions decimal(10,2) NOT NULL default 0 CHECK (TotalDeductions >= 0),
+NetSalary decimal(10,2) NOT NULL CHECK (NetSalary >= 0),
+constraint FK_Payroll_Employee foreign key (EmployeeID) references Employees(EmployeeID),
+constraint UQ_Payroll UNIQUE (EmployeeID, SalaryMonth, SalaryYear)
+);
+
