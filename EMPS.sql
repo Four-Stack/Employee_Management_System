@@ -94,3 +94,30 @@ constraint FK_Payroll_Employee foreign key (EmployeeID) references Employees(Emp
 constraint UQ_Payroll UNIQUE (EmployeeID, SalaryMonth, SalaryYear)
 );
 
+
+
+
+
+select 'departments' as table_name;
+select * from departments;
+
+select 'employees' as table_name;
+select * from employees;
+
+select 'attendance' as table_name;
+select * from attendance;
+
+select 'leavetypes' as table_name;
+select * from leavetypes;
+
+select 'leaves' as table_name;
+select * from leaves;
+
+select 'overtime' as table_name;
+select * from overtime;
+
+select 'deductions' as table_name;
+select * from deductions;
+
+select 'payroll' as table_name;
+select * from payroll;
