@@ -27,3 +27,12 @@ constraint FK_Attendance_Employee foreign key (EmployeeID) references Employees(
 constraint CHK_Attendance_Status CHECK (AttendanceStatus in ('Present','Absent','Late')),
 constraint UQ_Attendance UNIQUE (EmployeeID, AttendanceDate)
 );
+
+
+
+
+CREATE TABLE LeaveTypes (
+LeaveTypeID int identity(1,1) primary key,
+LeaveName varchar(50) NOT NULL UNIQUE,
+MaxDays int NOT NULL CHECK (MaxDays >= 0)
+);
