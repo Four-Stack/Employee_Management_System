@@ -36,3 +36,20 @@ LeaveTypeID int identity(1,1) primary key,
 LeaveName varchar(50) NOT NULL UNIQUE,
 MaxDays int NOT NULL CHECK (MaxDays >= 0)
 );
+
+
+
+
+
+CREATE TABLE Leaves (
+LeaveID int identity(1,1) primary key,
+EmployeeID int NOT NULL,
+LeaveTypeID int NOT NULL,
+StartDate date NOT NULL,
+EndDate date NOT NULL,
+LeaveStatus varchar(20) NOT NULL,
+constraint FK_Leave_Employee foreign key (EmployeeID) references Employees(EmployeeID),
+constraint FK_Leave_Type foreign key (LeaveTypeID) references LeaveTypes(LeaveTypeID),
+constraint CHK_Leave_Status CHECK (LeaveStatus in ('Approved','Pending','Rejected')),
+constraint CHK_Leave_Dates CHECK (EndDate >= StartDate)
+);
