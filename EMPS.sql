@@ -2,3 +2,18 @@ CREATE TABLE Departments (
 DepartmentID int identity(1,1) primary key,
 DepartmentName varchar(50) NOT NULL UNIQUE
 );
+
+
+
+CREATE TABLE Employees (
+EmployeeID int identity(1,1) primary key,
+FullName varchar(100) NOT NULL,
+DepartmentID int NOT NULL,
+Designation varchar(50) NOT NULL,
+ContactNumber varchar(20) NOT NULL,
+EmploymentStatus varchar(20) NOT NULL,
+JoinDate date NOT NULL,
+constraint FK_Employee_Department foreign key (DepartmentID) references Departments(DepartmentID),
+constraint CHK_Employee_Status CHECK (EmploymentStatus in ('Active','On Leave','Resigned'))
+);
+
