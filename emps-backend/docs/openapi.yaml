@@ -1,0 +1,123 @@
+openapi: 3.0.3
+info:
+  title: EMPS Backend API
+  version: 1.0.0
+  description: Employee Management & Payroll backend API.
+servers:
+  - url: http://localhost:3000
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+  /api/auth/login:
+    post:
+      summary: Login
+  /api/auth/refresh:
+    post:
+      summary: Refresh access token
+  /api/auth/logout:
+    post:
+      summary: Logout
+  /api/employees:
+    get:
+      summary: List employees
+    post:
+      summary: Create employee
+  /api/employees/{id}:
+    put:
+      summary: Update employee
+    delete:
+      summary: Soft delete employee
+  /api/employees/{id}/status:
+    put:
+      summary: Update employee status
+  /api/employees/{id}/history:
+    get:
+      summary: Employment history
+  /api/departments:
+    get:
+      summary: List departments
+    post:
+      summary: Create department
+  /api/departments/{id}:
+    put:
+      summary: Update department
+  /api/designations:
+    get:
+      summary: List designations
+    post:
+      summary: Create designation
+  /api/designations/{id}:
+    put:
+      summary: Update designation
+    delete:
+      summary: Delete designation
+  /api/attendance/mark:
+    post:
+      summary: Mark attendance
+  /api/attendance/history:
+    get:
+      summary: Attendance history
+  /api/attendance/monthly-summary:
+    get:
+      summary: Attendance monthly summary
+  /api/attendance/working-days:
+    get:
+      summary: Working days
+  /api/leave-types:
+    get:
+      summary: List leave types
+    post:
+      summary: Create leave type
+  /api/leave-types/{id}:
+    put:
+      summary: Update leave type
+  /api/leaves/request:
+    post:
+      summary: Submit leave request
+  /api/leaves/{id}/decision:
+    put:
+      summary: Approve or reject leave request
+  /api/leaves/balance:
+    get:
+      summary: Leave balance
+  /api/overtime/rates:
+    get:
+      summary: List overtime rates
+    post:
+      summary: Create or update overtime rate
+  /api/overtime/records:
+    post:
+      summary: Record overtime
+  /api/overtime/summary:
+    get:
+      summary: Overtime summary
+  /api/deduction-types:
+    get:
+      summary: List deduction types
+    post:
+      summary: Create deduction type
+  /api/deductions:
+    post:
+      summary: Create deduction
+  /api/deductions/late-penalty/run:
+    post:
+      summary: Run late penalty job
+  /api/deductions/report:
+    get:
+      summary: Deduction report
+  /api/payroll/calculate:
+    post:
+      summary: Calculate payroll preview
+  /api/payroll/process:
+    post:
+      summary: Process payroll run
+  /api/payroll/history:
+    get:
+      summary: Payroll history
+  /api/payroll/payslip/{employeeId}/{year}/{month}:
+    get:
+      summary: Get payslip
