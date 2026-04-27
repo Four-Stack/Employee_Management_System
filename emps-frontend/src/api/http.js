@@ -1,4 +1,4 @@
-const DEFAULT_API_URL = "http://localhost:5000/api";
+const DEFAULT_API_URL = "http://localhost:3000/api";
 
 export class ApiClientError extends Error {
   constructor(message, options = {}) {

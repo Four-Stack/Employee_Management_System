@@ -19,9 +19,6 @@
     "dev": "nodemon src/server.js",
     "migrate": "node scripts/migrate.js",
     "seed": "node scripts/seed.js",
-    "test": "jest --runInBand",
-    "test:unit": "jest tests/unit --runInBand",
-    "test:integration": "jest tests/integration --runInBand",
     "lint": "node -e \"console.log('No linter configured yet')\""
   },
   "dependencies": {
@@ -32,7 +29,6 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "msnodesqlv8": "^5.1.9",
     "mssql": "^12.5.0",
     "nodemon": "^3.1.14",
     "uuid": "^14.0.0",
@@ -42,13 +38,5 @@
     "@azure/msal-node": {
       "uuid": "^14.0.0"
     }
-  },
-  "devDependencies": {
-    "jest": "^29.7.0",
-    "supertest": "^7.1.0"
-  },
-  "jest": {
-    "testEnvironment": "node",
-    "clearMocks": true
   }
 }

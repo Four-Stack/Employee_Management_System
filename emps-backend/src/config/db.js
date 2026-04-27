@@ -19,15 +19,25 @@ const dbConfig = {
 
 const getPool = async () => {
   if (!poolPromise) {
-    poolPromise = new sql.ConnectionPool(dbConfig).connect();
+    // Reset cached promise on failure so future retries can reconnect.
+    poolPromise = new sql.ConnectionPool(dbConfig)
+      .connect()
+      .catch((error) => {
+        poolPromise = null;
+        throw error;
+      });
   }
   return poolPromise;
 };
 
 const closePool = async () => {
   if (poolPromise) {
-    const pool = await poolPromise;
-    await pool.close();
+    try {
+      const pool = await poolPromise;
+      await pool.close();
+    } catch (_error) {
+      // If connection never opened successfully, nothing to close.
+    }
     poolPromise = null;
   }
 };

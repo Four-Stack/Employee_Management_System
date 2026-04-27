@@ -10,7 +10,14 @@ import {
 import { createApiClient } from "../api/http";
 
 const STORAGE_KEY = "emps.auth.session";
-const DEFAULT_API_URL = "http://localhost:5000/api";
+const DEFAULT_API_URL = "http://localhost:3000/api";
+const VITE_API_URL =
+  typeof import.meta !== "undefined" && import.meta.env
+    ? import.meta.env.VITE_API_BASE_URL
+    : undefined;
+const LEGACY_API_URL =
+  typeof process !== "undefined" ? process.env?.REACT_APP_API_BASE_URL : undefined;
+const RESOLVED_API_URL = VITE_API_URL || LEGACY_API_URL || DEFAULT_API_URL;
 
 const AuthContext = createContext(null);
 
@@ -97,7 +104,7 @@ export const AuthProvider = ({ children }) => {
     const refreshOperation = (async () => {
       try {
         const response = await fetch(
-          `${process.env.REACT_APP_API_BASE_URL || DEFAULT_API_URL}/auth/refresh`,
+          `${RESOLVED_API_URL}/auth/refresh`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
