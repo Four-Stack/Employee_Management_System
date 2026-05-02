@@ -4,10 +4,10 @@ const { query, sql } = require("../../config/db");
 const listPayrollEligibleEmployees = async (employeeId = null) => {
   const result = await query({
     text: `
-      SELECT e.EmployeeID, e.FullName, e.Designation, e.EmploymentStatus,
+      SELECT e.EmployeeID, e.FullName, d.DesignationTitle AS Designation, e.EmploymentStatus,
              d.BasicSalary
       FROM Employees e
-      INNER JOIN Designations d ON d.DesignationTitle = e.Designation
+      INNER JOIN Designations d ON d.DesignationID = e.DesignationID
       WHERE e.IsDeleted = 0
         AND e.EmploymentStatus IN ('Active', 'On Leave')
         AND (@employeeId IS NULL OR e.EmployeeID = @employeeId)
@@ -62,7 +62,6 @@ const upsertPayrollRecord = async (
     basicSalary,
     overtimePay,
     totalDeductions,
-    netSalary,
   },
   transaction = null
 ) => {
@@ -77,11 +76,10 @@ const upsertPayrollRecord = async (
         UPDATE SET BasicSalary = @basicSalary,
                    OvertimePay = @overtimePay,
                    TotalDeductions = @totalDeductions,
-                   NetSalary = @netSalary,
                    UpdatedAt = SYSUTCDATETIME()
       WHEN NOT MATCHED THEN
-        INSERT (EmployeeID, SalaryMonth, SalaryYear, BasicSalary, OvertimePay, TotalDeductions, NetSalary)
-        VALUES (@employeeId, @month, @year, @basicSalary, @overtimePay, @totalDeductions, @netSalary)
+        INSERT (EmployeeID, SalaryMonth, SalaryYear, BasicSalary, OvertimePay, TotalDeductions)
+        VALUES (@employeeId, @month, @year, @basicSalary, @overtimePay, @totalDeductions)
       OUTPUT inserted.PayrollID, inserted.EmployeeID, inserted.SalaryMonth, inserted.SalaryYear,
              inserted.BasicSalary, inserted.OvertimePay, inserted.TotalDeductions, inserted.NetSalary;
     `,
@@ -96,7 +94,6 @@ const upsertPayrollRecord = async (
         type: sql.Decimal(10, 2),
         value: totalDeductions,
       },
-      { name: "netSalary", type: sql.Decimal(10, 2), value: netSalary },
     ],
     transaction,
   });

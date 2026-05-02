@@ -3,7 +3,13 @@ const repository = require("./overtime.repository");
 
 const listRates = async () => repository.listRates();
 
-const upsertRate = async (payload) => repository.upsertRate(payload);
+const upsertRate = async (payload) => {
+  const updated = await repository.upsertRate(payload);
+  if (!updated) {
+    throw new ApiError(404, "Designation not found", "DESIGNATION_NOT_FOUND");
+  }
+  return updated;
+};
 
 const record = async (payload) => {
   const employee = await repository.findEmployeeById(payload.employeeId);

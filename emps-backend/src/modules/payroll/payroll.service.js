@@ -62,7 +62,6 @@ const processPayroll = async ({ month, year }, actor) =>
           basicSalary: item.basicSalary,
           overtimePay: item.overtimePay,
           totalDeductions: item.totalDeductions,
-          netSalary: item.netSalary,
         },
         transaction
       );

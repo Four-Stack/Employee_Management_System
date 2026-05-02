@@ -3,23 +3,22 @@ const path = require("path");
 const { getPool, closePool } = require("../src/config/db");
 
 const runMigrations = async () => {
-  const sqlDir = path.resolve(__dirname, "../src/db/sql");
-  const files = fs
-    .readdirSync(sqlDir)
-    .filter((file) => file.endsWith(".sql"))
-    .sort();
-
-  if (files.length === 0) {
-    console.log("No SQL migration files found.");
-    return;
+  const sqlFile = path.resolve(__dirname, "../src/db/sql/001_emps_all.sql");
+  if (!fs.existsSync(sqlFile)) {
+    throw new Error("Unified SQL file not found: src/db/sql/001_emps_all.sql");
   }
 
   const pool = await getPool();
-  for (const file of files) {
-    const filePath = path.join(sqlDir, file);
-    const sql = fs.readFileSync(filePath, "utf-8");
-    console.log(`Running migration: ${file}`);
-    await pool.request().batch(sql);
+  const sql = fs.readFileSync(sqlFile, "utf-8");
+  console.log("Running migration: 001_emps_all.sql");
+  const batches = sql
+    .split(/^\s*GO\s*$/gim)
+    .map((chunk) => chunk.trim())
+    .filter(Boolean);
+
+  for (const [index, batch] of batches.entries()) {
+    console.log(`Executing SQL batch ${index + 1}/${batches.length}`);
+    await pool.request().batch(batch);
   }
   console.log("Migrations completed.");
 };

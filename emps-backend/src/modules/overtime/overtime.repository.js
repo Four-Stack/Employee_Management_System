@@ -1,21 +1,10 @@
 const { query, sql } = require("../../config/db");
 
-const listRates = async () => {
+const findDesignationByTitle = async (designationTitle) => {
   const result = await query({
     text: `
-      SELECT RateID, DesignationTitle, HourlyRate, OvertimeMultiplier
-      FROM OvertimeRates
-      ORDER BY DesignationTitle
-    `,
-  });
-  return result.recordset;
-};
-
-const findRateByDesignation = async (designationTitle) => {
-  const result = await query({
-    text: `
-      SELECT RateID, DesignationTitle, HourlyRate, OvertimeMultiplier
-      FROM OvertimeRates
+      SELECT DesignationID, DesignationTitle
+      FROM Designations
       WHERE DesignationTitle = @designationTitle
     `,
     inputs: [
@@ -25,23 +14,55 @@ const findRateByDesignation = async (designationTitle) => {
   return result.recordset[0] || null;
 };
 
+const listRates = async () => {
+  const result = await query({
+    text: `
+      SELECT r.RateID, r.DesignationID, d.DesignationTitle, r.HourlyRate, r.OvertimeMultiplier
+      FROM OvertimeRates r
+      INNER JOIN Designations d ON d.DesignationID = r.DesignationID
+      ORDER BY d.DesignationTitle
+    `,
+  });
+  return result.recordset;
+};
+
+const findRateByDesignation = async (designationTitle) => {
+  const result = await query({
+    text: `
+      SELECT r.RateID, r.DesignationID, d.DesignationTitle, r.HourlyRate, r.OvertimeMultiplier
+      FROM OvertimeRates r
+      INNER JOIN Designations d ON d.DesignationID = r.DesignationID
+      WHERE d.DesignationTitle = @designationTitle
+    `,
+    inputs: [
+      { name: "designationTitle", type: sql.VarChar(100), value: designationTitle },
+    ],
+  });
+  return result.recordset[0] || null;
+};
+
 const upsertRate = async ({ designationTitle, hourlyRate, overtimeMultiplier }) => {
+  const designation = await findDesignationByTitle(designationTitle);
+  if (!designation) {
+    return null;
+  }
+
   const result = await query({
     text: `
       MERGE OvertimeRates AS target
-      USING (SELECT @designationTitle AS DesignationTitle) AS source
-      ON target.DesignationTitle = source.DesignationTitle
+      USING (SELECT @designationId AS DesignationID) AS source
+      ON target.DesignationID = source.DesignationID
       WHEN MATCHED THEN
         UPDATE SET HourlyRate = @hourlyRate,
                    OvertimeMultiplier = COALESCE(@overtimeMultiplier, target.OvertimeMultiplier),
                    UpdatedAt = SYSUTCDATETIME()
       WHEN NOT MATCHED THEN
-        INSERT (DesignationTitle, HourlyRate, OvertimeMultiplier)
-        VALUES (@designationTitle, @hourlyRate, COALESCE(@overtimeMultiplier, 1))
-      OUTPUT inserted.RateID, inserted.DesignationTitle, inserted.HourlyRate, inserted.OvertimeMultiplier;
+        INSERT (DesignationID, HourlyRate, OvertimeMultiplier)
+        VALUES (@designationId, @hourlyRate, COALESCE(@overtimeMultiplier, 1))
+      OUTPUT inserted.RateID, inserted.DesignationID, inserted.HourlyRate, inserted.OvertimeMultiplier;
     `,
     inputs: [
-      { name: "designationTitle", type: sql.VarChar(100), value: designationTitle },
+      { name: "designationId", type: sql.Int, value: designation.DesignationID },
       { name: "hourlyRate", type: sql.Decimal(10, 2), value: hourlyRate },
       {
         name: "overtimeMultiplier",
@@ -51,7 +72,11 @@ const upsertRate = async ({ designationTitle, hourlyRate, overtimeMultiplier }) 
       },
     ],
   });
-  return result.recordset[0];
+  const upserted = result.recordset[0];
+  if (!upserted) {
+    return null;
+  }
+  return findRateByDesignation(designationTitle);
 };
 
 const findRecordByEmployeeAndDate = async (employeeId, overtimeDate) => {
@@ -90,9 +115,10 @@ const insertRecord = async ({ employeeId, overtimeDate, hoursWorked, hourlyRate 
 const findEmployeeById = async (employeeId) => {
   const result = await query({
     text: `
-      SELECT EmployeeID, FullName, Designation, IsDeleted
-      FROM Employees
-      WHERE EmployeeID = @employeeId
+      SELECT e.EmployeeID, e.FullName, d.DesignationTitle AS Designation, e.IsDeleted
+      FROM Employees e
+      INNER JOIN Designations d ON d.DesignationID = e.DesignationID
+      WHERE e.EmployeeID = @employeeId
     `,
     inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
   });
@@ -125,6 +151,7 @@ const summary = async (month, year, employeeId = null) => {
 module.exports = {
   listRates,
   findRateByDesignation,
+  findDesignationByTitle,
   upsertRate,
   findRecordByEmployeeAndDate,
   insertRecord,

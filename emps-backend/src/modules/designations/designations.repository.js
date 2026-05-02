@@ -89,17 +89,17 @@ const update = async (designationId, payload) => {
   return result.recordset[0] || null;
 };
 
-const countActiveEmployeesByDesignation = async (designationTitle) => {
+const countActiveEmployeesByDesignation = async (designationId) => {
   const result = await query({
     text: `
       SELECT COUNT(1) AS Total
       FROM Employees
-      WHERE Designation = @designationTitle
+      WHERE DesignationID = @designationId
         AND IsDeleted = 0
         AND EmploymentStatus <> 'Resigned'
     `,
     inputs: [
-      { name: "designationTitle", type: sql.VarChar(100), value: designationTitle },
+      { name: "designationId", type: sql.Int, value: designationId },
     ],
   });
   return Number(result.recordset[0].Total || 0);

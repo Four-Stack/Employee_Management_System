@@ -38,7 +38,7 @@ const remove = async (designationId) => {
   }
 
   const activeEmployees = await repository.countActiveEmployeesByDesignation(
-    existing.DesignationTitle
+    existing.DesignationID
   );
   if (activeEmployees > 0) {
     throw new ApiError(

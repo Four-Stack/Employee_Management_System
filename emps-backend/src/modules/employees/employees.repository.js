@@ -1,20 +1,34 @@
 const { query, sql } = require("../../config/db");
 
+const selectEmployeeProjection = `
+  e.EmployeeID,
+  e.FullName,
+  e.CNIC,
+  d.DepartmentID,
+  dept.DepartmentName,
+  d.DesignationTitle AS Designation,
+  e.ContactNumber,
+  e.EmploymentStatus,
+  e.JoinDate,
+  e.IsDeleted,
+  e.CreatedAt,
+  e.UpdatedAt
+`;
+
 const list = async ({ status, search, includeDeleted }) => {
   const result = await query({
     text: `
-      SELECT e.EmployeeID, e.FullName, e.CNIC, e.DepartmentID, d.DepartmentName,
-             e.Designation, e.ContactNumber, e.EmploymentStatus, e.JoinDate,
-             e.IsDeleted, e.CreatedAt, e.UpdatedAt
+      SELECT ${selectEmployeeProjection}
       FROM Employees e
-      INNER JOIN Departments d ON d.DepartmentID = e.DepartmentID
+      INNER JOIN Designations d ON d.DesignationID = e.DesignationID
+      INNER JOIN Departments dept ON dept.DepartmentID = d.DepartmentID
       WHERE (@status IS NULL OR e.EmploymentStatus = @status)
         AND (@includeDeleted = 1 OR e.IsDeleted = 0)
         AND (
           @search IS NULL
           OR e.FullName LIKE CONCAT('%', @search, '%')
           OR e.CNIC LIKE CONCAT('%', @search, '%')
-          OR e.Designation LIKE CONCAT('%', @search, '%')
+          OR d.DesignationTitle LIKE CONCAT('%', @search, '%')
         )
       ORDER BY e.EmployeeID DESC
     `,
@@ -30,10 +44,11 @@ const list = async ({ status, search, includeDeleted }) => {
 const findById = async (employeeId) => {
   const result = await query({
     text: `
-      SELECT EmployeeID, FullName, CNIC, DepartmentID, Designation, ContactNumber,
-             EmploymentStatus, JoinDate, IsDeleted
-      FROM Employees
-      WHERE EmployeeID = @employeeId
+      SELECT ${selectEmployeeProjection}
+      FROM Employees e
+      INNER JOIN Designations d ON d.DesignationID = e.DesignationID
+      INNER JOIN Departments dept ON dept.DepartmentID = d.DepartmentID
+      WHERE e.EmployeeID = @employeeId
     `,
     inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
   });
@@ -52,26 +67,43 @@ const findByCnic = async (cnic) => {
   return result.recordset[0] || null;
 };
 
+const findDesignationForAssignment = async (
+  { designation, departmentId = null },
+  transaction = null
+) => {
+  const result = await query({
+    text: `
+      SELECT DesignationID, DesignationTitle, DepartmentID
+      FROM Designations
+      WHERE DesignationTitle = @designation
+        AND (@departmentId IS NULL OR DepartmentID = @departmentId)
+    `,
+    inputs: [
+      { name: "designation", type: sql.VarChar(100), value: designation },
+      { name: "departmentId", type: sql.Int, value: departmentId },
+    ],
+    transaction,
+  });
+  return result.recordset[0] || null;
+};
+
 const create = async (payload, transaction = null) => {
   const result = await query({
     text: `
       INSERT INTO Employees (
-        FullName, CNIC, DepartmentID, Designation, ContactNumber,
+        FullName, CNIC, DesignationID, ContactNumber,
         EmploymentStatus, JoinDate, IsDeleted
       )
-      OUTPUT INSERTED.EmployeeID, INSERTED.FullName, INSERTED.CNIC, INSERTED.DepartmentID,
-             INSERTED.Designation, INSERTED.ContactNumber, INSERTED.EmploymentStatus,
-             INSERTED.JoinDate, INSERTED.IsDeleted
+      OUTPUT INSERTED.EmployeeID
       VALUES (
-        @fullName, @cnic, @departmentId, @designation, @contactNumber,
+        @fullName, @cnic, @designationId, @contactNumber,
         @employmentStatus, @joinDate, 0
       )
     `,
     inputs: [
       { name: "fullName", type: sql.VarChar(100), value: payload.fullName },
       { name: "cnic", type: sql.VarChar(25), value: payload.cnic },
-      { name: "departmentId", type: sql.Int, value: payload.departmentId },
-      { name: "designation", type: sql.VarChar(100), value: payload.designation },
+      { name: "designationId", type: sql.Int, value: payload.designationId },
       {
         name: "contactNumber",
         type: sql.VarChar(20),
@@ -86,40 +118,27 @@ const create = async (payload, transaction = null) => {
     ],
     transaction,
   });
-  return result.recordset[0];
+  return findById(result.recordset[0].EmployeeID);
 };
 
 const update = async (employeeId, payload, transaction = null) => {
-  const result = await query({
+  await query({
     text: `
       UPDATE Employees
       SET FullName = COALESCE(@fullName, FullName),
           CNIC = COALESCE(@cnic, CNIC),
-          DepartmentID = COALESCE(@departmentId, DepartmentID),
-          Designation = COALESCE(@designation, Designation),
+          DesignationID = COALESCE(@designationId, DesignationID),
           ContactNumber = COALESCE(@contactNumber, ContactNumber),
           EmploymentStatus = COALESCE(@employmentStatus, EmploymentStatus),
           JoinDate = COALESCE(@joinDate, JoinDate),
           UpdatedAt = SYSUTCDATETIME()
-      OUTPUT INSERTED.EmployeeID, INSERTED.FullName, INSERTED.CNIC, INSERTED.DepartmentID,
-             INSERTED.Designation, INSERTED.ContactNumber, INSERTED.EmploymentStatus,
-             INSERTED.JoinDate, INSERTED.IsDeleted
       WHERE EmployeeID = @employeeId
     `,
     inputs: [
       { name: "employeeId", type: sql.Int, value: employeeId },
       { name: "fullName", type: sql.VarChar(100), value: payload.fullName || null },
       { name: "cnic", type: sql.VarChar(25), value: payload.cnic || null },
-      {
-        name: "departmentId",
-        type: sql.Int,
-        value: payload.departmentId || null,
-      },
-      {
-        name: "designation",
-        type: sql.VarChar(100),
-        value: payload.designation || null,
-      },
+      { name: "designationId", type: sql.Int, value: payload.designationId || null },
       {
         name: "contactNumber",
         type: sql.VarChar(20),
@@ -134,7 +153,7 @@ const update = async (employeeId, payload, transaction = null) => {
     ],
     transaction,
   });
-  return result.recordset[0] || null;
+  return findById(employeeId);
 };
 
 const setStatus = async (employeeId, employmentStatus) =>
@@ -183,17 +202,44 @@ const insertHistory = async (
   changedBy,
   transaction = null
 ) => {
+  const oldDesignationRecord =
+    oldDesignation &&
+    (await findDesignationForAssignment({
+      designation: oldDesignation,
+      departmentId: null,
+    }, transaction));
+  const newDesignationRecord =
+    newDesignation &&
+    (await findDesignationForAssignment({
+      designation: newDesignation,
+      departmentId: null,
+    }, transaction));
+
   await query({
     text: `
       INSERT INTO EmploymentHistory (
-        EmployeeID, OldDesignation, NewDesignation, ChangeDate, ChangedBy
+        EmployeeID, OldDesignationID, NewDesignationID, ChangeDate, ChangedBy
       )
-      VALUES (@employeeId, @oldDesignation, @newDesignation, CAST(SYSUTCDATETIME() AS DATE), @changedBy)
+      VALUES (
+        @employeeId,
+        @oldDesignationId,
+        @newDesignationId,
+        CAST(SYSUTCDATETIME() AS DATE),
+        @changedBy
+      )
     `,
     inputs: [
       { name: "employeeId", type: sql.Int, value: employeeId },
-      { name: "oldDesignation", type: sql.VarChar(100), value: oldDesignation },
-      { name: "newDesignation", type: sql.VarChar(100), value: newDesignation },
+      {
+        name: "oldDesignationId",
+        type: sql.Int,
+        value: oldDesignationRecord ? oldDesignationRecord.DesignationID : null,
+      },
+      {
+        name: "newDesignationId",
+        type: sql.Int,
+        value: newDesignationRecord ? newDesignationRecord.DesignationID : null,
+      },
       { name: "changedBy", type: sql.VarChar(100), value: changedBy },
     ],
     transaction,
@@ -203,10 +249,15 @@ const insertHistory = async (
 const listHistory = async (employeeId) => {
   const result = await query({
     text: `
-      SELECT HistoryID, EmployeeID, OldDesignation, NewDesignation, ChangeDate, ChangedBy
-      FROM EmploymentHistory
-      WHERE EmployeeID = @employeeId
-      ORDER BY ChangeDate DESC, HistoryID DESC
+      SELECT h.HistoryID, h.EmployeeID,
+             oldD.DesignationTitle AS OldDesignation,
+             newD.DesignationTitle AS NewDesignation,
+             h.ChangeDate, h.ChangedBy
+      FROM EmploymentHistory h
+      LEFT JOIN Designations oldD ON oldD.DesignationID = h.OldDesignationID
+      LEFT JOIN Designations newD ON newD.DesignationID = h.NewDesignationID
+      WHERE h.EmployeeID = @employeeId
+      ORDER BY h.ChangeDate DESC, h.HistoryID DESC
     `,
     inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
   });
@@ -217,6 +268,7 @@ module.exports = {
   list,
   findById,
   findByCnic,
+  findDesignationForAssignment,
   create,
   update,
   setStatus,
