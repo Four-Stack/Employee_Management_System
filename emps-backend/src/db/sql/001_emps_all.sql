@@ -271,13 +271,32 @@ BEGIN TRY
 
     IF COL_LENGTH('Employees', 'Designation') IS NOT NULL
     BEGIN
-      UPDATE e
-      SET DesignationID = d.DesignationID
-      FROM Employees e
-      INNER JOIN Designations d
-        ON d.DesignationTitle = e.Designation
-       AND (COL_LENGTH('Employees', 'DepartmentID') IS NULL OR d.DepartmentID = e.DepartmentID)
-      WHERE e.DesignationID IS NULL;
+      DECLARE @EmployeeDesignationMapSql NVARCHAR(MAX);
+
+      IF COL_LENGTH('Employees', 'DepartmentID') IS NOT NULL
+      BEGIN
+        SET @EmployeeDesignationMapSql = N'
+          UPDATE e
+          SET DesignationID = d.DesignationID
+          FROM Employees e
+          INNER JOIN Designations d
+            ON d.DesignationTitle = e.Designation
+           AND d.DepartmentID = e.DepartmentID
+          WHERE e.DesignationID IS NULL;
+        ';
+      END;
+      ELSE
+      BEGIN
+        SET @EmployeeDesignationMapSql = N'
+          UPDATE e
+          SET DesignationID = d.DesignationID
+          FROM Employees e
+          INNER JOIN Designations d ON d.DesignationTitle = e.Designation
+          WHERE e.DesignationID IS NULL;
+        ';
+      END;
+
+      EXEC sp_executesql @EmployeeDesignationMapSql;
     END;
 
     IF EXISTS (SELECT 1 FROM Employees WHERE DesignationID IS NULL)
@@ -319,11 +338,13 @@ BEGIN TRY
 
     IF COL_LENGTH('OvertimeRates', 'DesignationTitle') IS NOT NULL
     BEGIN
-      UPDATE r
-      SET DesignationID = d.DesignationID
-      FROM OvertimeRates r
-      INNER JOIN Designations d ON d.DesignationTitle = r.DesignationTitle
-      WHERE r.DesignationID IS NULL;
+      EXEC sp_executesql N'
+        UPDATE r
+        SET DesignationID = d.DesignationID
+        FROM OvertimeRates r
+        INNER JOIN Designations d ON d.DesignationTitle = r.DesignationTitle
+        WHERE r.DesignationID IS NULL;
+      ';
     END;
 
     IF EXISTS (SELECT 1 FROM OvertimeRates WHERE DesignationID IS NULL)
@@ -363,20 +384,24 @@ BEGIN TRY
 
     IF COL_LENGTH('EmploymentHistory', 'OldDesignation') IS NOT NULL
     BEGIN
-      UPDATE h
-      SET OldDesignationID = d.DesignationID
-      FROM EmploymentHistory h
-      LEFT JOIN Designations d ON d.DesignationTitle = h.OldDesignation
-      WHERE h.OldDesignationID IS NULL;
+      EXEC sp_executesql N'
+        UPDATE h
+        SET OldDesignationID = d.DesignationID
+        FROM EmploymentHistory h
+        LEFT JOIN Designations d ON d.DesignationTitle = h.OldDesignation
+        WHERE h.OldDesignationID IS NULL;
+      ';
     END;
 
     IF COL_LENGTH('EmploymentHistory', 'NewDesignation') IS NOT NULL
     BEGIN
-      UPDATE h
-      SET NewDesignationID = d.DesignationID
-      FROM EmploymentHistory h
-      INNER JOIN Designations d ON d.DesignationTitle = h.NewDesignation
-      WHERE h.NewDesignationID IS NULL;
+      EXEC sp_executesql N'
+        UPDATE h
+        SET NewDesignationID = d.DesignationID
+        FROM EmploymentHistory h
+        INNER JOIN Designations d ON d.DesignationTitle = h.NewDesignation
+        WHERE h.NewDesignationID IS NULL;
+      ';
     END;
 
     IF EXISTS (SELECT 1 FROM EmploymentHistory WHERE NewDesignationID IS NULL)
