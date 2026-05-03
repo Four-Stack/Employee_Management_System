@@ -1,0 +1,43 @@
+{
+  "name": "employee_management_system",
+  "version": "1.0.0",
+  "description": "EMPS - DB x SDA Project ",
+  "homepage": "https://github.com/Four-Stack/Employee_Management_System#readme",
+  "bugs": {
+    "url": "https://github.com/Four-Stack/Employee_Management_System/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Four-Stack/Employee_Management_System.git"
+  },
+  "license": "ISC",
+  "author": "Four Stack",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "reset-db": "node scripts/reset-db.js",
+    "migrate": "node scripts/migrate.js",
+    "seed": "node scripts/seed.js",
+    "lint": "node -e \"console.log('No linter configured yet')\""
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
+    "dotenv": "^16.5.0",
+    "express": "^5.2.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "mssql": "^12.5.0",
+    "nodemon": "^3.1.14",
+    "uuid": "^14.0.0",
+    "zod": "^3.24.3"
+  },
+  "overrides": {
+    "@azure/msal-node": {
+      "uuid": "^14.0.0"
+    }
+  }
+}
