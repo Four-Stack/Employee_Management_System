@@ -48,15 +48,7 @@ const AppLayout = () => {
           ))}
         </nav>
 
-        <div className="sidebar-footer">
-          <div className="user-chip">
-            <span>{user?.username}</span>
-            <small>{user?.role}</small>
-          </div>
-          <button type="button" className="button ghost" onClick={logout}>
-            Logout
-          </button>
-        </div>
+       
       </aside>
 
       <div className="content-shell">
@@ -71,6 +63,37 @@ const AppLayout = () => {
           <div>
             <p className="topbar-heading">Operations Workspace</p>
             <p className="topbar-sub">Monitor people, time, and payroll with one contract-safe UI.</p>
+          </div>
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.6rem",
+            background: "rgba(0,0,0,0.06)",
+            border: "1px solid rgba(0,0,0,0.1)",
+            borderRadius: "999px",
+            padding: "0.35rem 0.5rem 0.35rem 0.9rem",
+          }}>
+            <div style={{ lineHeight: 1.2 }}>
+              <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>{user?.username}</span>
+              <small style={{ display: "block", fontSize: "0.72rem", color: "#666" }}>{user?.role}</small>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              style={{
+                background: "#e03131",
+                color: "#fff",
+                border: "none",
+                borderRadius: "999px",
+                padding: "0.35rem 0.9rem",
+                fontWeight: 600,
+                fontSize: "0.82rem",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Logout
+            </button>
           </div>
         </header>
         <main className="page-content">
