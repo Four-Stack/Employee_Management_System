@@ -152,6 +152,8 @@ const LeavesPage = () => {
     }
   };
 
+  const isFinance = user?.role === ROLES.FINANCE;
+
   if (loading) {
     return <div className="loading-shell">Loading leaves...</div>;
   }
@@ -241,7 +243,7 @@ const LeavesPage = () => {
         </form>
       </SectionCard>
 
-      {user?.role !== ROLES.EMPLOYEE && (
+      {!isFinance && user?.role !== ROLES.EMPLOYEE && (
         <SectionCard
           title="Leave Decision"
           subtitle="Backend currently exposes decision by leave ID; use this for approval, rejection, or cancellation"

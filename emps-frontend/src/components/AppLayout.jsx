@@ -9,13 +9,14 @@ const AppLayout = () => {
 
   const navItems = useMemo(
     () => [
-      { to: "/", label: "Dashboard", roles: [ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE] },
-      { to: "/employees", label: "Employees", roles: [ROLES.ADMIN, ROLES.HR] },
+      { to: "/", label: "Dashboard", roles: [ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE, ROLES.FINANCE] },
+      { to: "/employees", label: "Employees", roles: [ROLES.ADMIN, ROLES.HR, ROLES.FINANCE] },
       { to: "/attendance", label: "Attendance", roles: [ROLES.ADMIN, ROLES.HR] },
-      { to: "/leaves", label: "Leaves", roles: [ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE] },
+      { to: "/leaves", label: "Leaves", roles: [ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE, ROLES.FINANCE] },
       { to: "/overtime", label: "Overtime", roles: [ROLES.ADMIN, ROLES.HR] },
       { to: "/deductions", label: "Deductions", roles: [ROLES.ADMIN, ROLES.HR] },
-      { to: "/payroll", label: "Payroll", roles: [ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE] },
+      { to: "/payroll", label: "Payroll", roles: [ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE, ROLES.FINANCE] },
+      { to: "/fund-requests", label: "Fund Requests", roles: [ROLES.ADMIN, ROLES.FINANCE] },
       { to: "/master-data", label: "Master Data", roles: [ROLES.ADMIN] },
     ],
     []

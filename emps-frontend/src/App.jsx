@@ -42,14 +42,14 @@ const AppRoutes = () => (
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
 
-        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.HR]} />}>
+        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.HR, ROLES.FINANCE]} />}>
           <Route path="employees" element={<EmployeesPage />} />
           <Route path="attendance" element={<AttendancePage />} />
           <Route path="overtime" element={<OvertimePage />} />
           <Route path="deductions" element={<DeductionsPage />} />
         </Route>
 
-        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.FINANCE, ROLES.EMPLOYEE]} />}>
+        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.HR, ROLES.FINANCE, ROLES.EMPLOYEE]} />}>
           <Route path="leaves" element={<LeavesPage />} />
           <Route path="payroll" element={<PayrollPage />} />
         </Route>

@@ -7,7 +7,7 @@ const { createSchema, updateSchema, listSchema } = require("./leaveTypes.schemas
 
 const router = express.Router();
 
-router.get("/", authorize(ROLES.ADMIN, ROLES.HR), validate(listSchema), controller.list);
+router.get("/", authorize(ROLES.ADMIN, ROLES.HR, ROLES.FINANCE, ROLES.EMPLOYEE), validate(listSchema), controller.list);
 router.post("/", authorize(ROLES.ADMIN), validate(createSchema), controller.create);
 router.put("/:id", authorize(ROLES.ADMIN), validate(updateSchema), controller.update);
 

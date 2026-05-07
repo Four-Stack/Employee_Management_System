@@ -21,7 +21,7 @@ router.put(
 );
 router.get(
   "/balance",
-  authorize(ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE),
+  authorize(ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE, ROLES.FINANCE),
   validate(balanceSchema),
   controller.balance
 );

@@ -14,7 +14,7 @@ const {
 
 const router = express.Router();
 
-router.get("/", authorize(ROLES.ADMIN, ROLES.HR), validate(listSchema), controller.list);
+router.get("/", authorize(ROLES.ADMIN, ROLES.HR, ROLES.FINANCE), validate(listSchema), controller.list);
 router.post("/", authorize(ROLES.ADMIN, ROLES.HR), validate(createSchema), controller.create);
 router.put("/:id", authorize(ROLES.ADMIN, ROLES.HR), validate(updateSchema), controller.update);
 router.delete("/:id", authorize(ROLES.ADMIN, ROLES.HR), validate(deleteSchema), controller.remove);
@@ -26,7 +26,7 @@ router.put(
 );
 router.get(
   "/:id/history",
-  authorize(ROLES.ADMIN, ROLES.HR),
+  authorize(ROLES.ADMIN, ROLES.HR, ROLES.FINANCE),
   validate(historySchema),
   controller.history
 );

@@ -16,13 +16,13 @@ router.post("/calculate", authorize(ROLES.ADMIN, ROLES.HR), validate(calculateSc
 router.post("/process", authorize(ROLES.ADMIN, ROLES.HR), validate(processSchema), controller.processPayroll);
 router.get(
   "/history",
-  authorize(ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE),
+  authorize(ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE, ROLES.FINANCE),
   validate(historySchema),
   controller.history
 );
 router.get(
   "/payslip/:employeeId/:year/:month",
-  authorize(ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE),
+  authorize(ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE, ROLES.FINANCE),
   validate(payslipSchema),
   controller.payslip
 );

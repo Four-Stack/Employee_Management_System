@@ -6,6 +6,9 @@ import { formatCurrency, toReadableError } from "../utils/format";
 
 const FundRequestsPage = () => {
   const { api, user } = useAuth();
+  const isFinance = user?.role === ROLES.FINANCE;
+  const isAdmin = user?.role === ROLES.ADMIN;
+  const canManageRequests = isFinance || isAdmin;
 
   const [requests, setRequests] = useState([]);
   const [error, setError] = useState("");
@@ -100,35 +103,37 @@ const FundRequestsPage = () => {
       {error && <p className="status error">{error}</p>}
       {message && <p className="status success">{message}</p>}
 
-      <SectionCard title="Create Fund Request" subtitle="Request funds from Finance department">
-        <form className="grid-form" onSubmit={submitRequest}>
-          <label>
-            Amount
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={form.amount}
-              onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
-              required
-            />
-          </label>
-          <label className="full-row">
-            Reason
-            <input
-              type="text"
-              value={form.reason}
-              onChange={(e) => setForm((prev) => ({ ...prev, reason: e.target.value }))}
-              placeholder="Enter reason for fund request"
-              required
-              minLength={10}
-            />
-          </label>
-          <button type="submit" className="button primary">
-            Submit Request
-          </button>
-        </form>
-      </SectionCard>
+      {canManageRequests && (
+        <SectionCard title="Create Fund Request" subtitle="Request funds from Finance department">
+          <form className="grid-form" onSubmit={submitRequest}>
+            <label>
+              Amount
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.amount}
+                onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
+                required
+              />
+            </label>
+            <label className="full-row">
+              Reason
+              <input
+                type="text"
+                value={form.reason}
+                onChange={(e) => setForm((prev) => ({ ...prev, reason: e.target.value }))}
+                placeholder="Enter reason for fund request"
+                required
+                minLength={10}
+              />
+            </label>
+            <button type="submit" className="button primary">
+              Submit Request
+            </button>
+          </form>
+        </SectionCard>
+      )}
 
       <SectionCard title="Fund Requests" subtitle="List of all fund requests">
         <div className="table-wrap">
@@ -160,7 +165,7 @@ const FundRequestsPage = () => {
                   <td>{row.RequestedAt ? new Date(row.RequestedAt).toLocaleDateString() : "N/A"}</td>
                   <td>{row.ProcessedAt ? new Date(row.ProcessedAt).toLocaleDateString() : "N/A"}</td>
                   <td>
-                    {row.Status === "Pending" && (
+                    {canManageRequests && row.Status === "Pending" && (
                       <>
                         <button
                           className="button small"

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import SectionCard from "../components/SectionCard";
+import ROLES from "../constants/roles";
 import { useAuth } from "../context/AuthContext";
 import { toIsoDate } from "../utils/date";
 import { formatDate, toReadableError } from "../utils/format";
@@ -17,13 +18,16 @@ const initialEmployeeForm = {
 };
 
 const EmployeesPage = () => {
-  const { api } = useAuth();
+  const { api, user } = useAuth();
+  const isFinance = user?.role === ROLES.FINANCE;
+  const isAdminOrHR = user?.role === ROLES.ADMIN || user?.role === ROLES.HR;
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [employees, setEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
+
   const [historyRows, setHistoryRows] = useState([]);
   const [selectedHistoryEmployee, setSelectedHistoryEmployee] = useState(null);
 
@@ -184,99 +188,101 @@ const EmployeesPage = () => {
         </form>
       </SectionCard>
 
-      <SectionCard title="Add Employee" subtitle="Creates a new employee profile with CNIC uniqueness checks">
-        <form className="grid-form" onSubmit={handleCreateEmployee}>
-          <label>
-            Full Name
-            <input
-              type="text"
-              value={employeeForm.fullName}
-              onChange={(event) =>
-                setEmployeeForm((prev) => ({ ...prev, fullName: event.target.value }))
-              }
-              required
-            />
-          </label>
-          <label>
-            CNIC
-            <input
-              type="text"
-              value={employeeForm.cnic}
-              onChange={(event) =>
-                setEmployeeForm((prev) => ({ ...prev, cnic: event.target.value }))
-              }
-              required
-            />
-          </label>
-          <label>
-            Department
-            <select
-              value={employeeForm.departmentId}
-              onChange={(event) =>
-                setEmployeeForm((prev) => ({ ...prev, departmentId: event.target.value }))
-              }
-              required
-            >
-              <option value="">Select department</option>
-              {departments.map((department) => (
-                <option key={department.DepartmentID} value={department.DepartmentID}>
-                  {department.DepartmentName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Designation
-            <input
-              type="text"
-              value={employeeForm.designation}
-              onChange={(event) =>
-                setEmployeeForm((prev) => ({ ...prev, designation: event.target.value }))
-              }
-              required
-            />
-          </label>
-          <label>
-            Contact Number
-            <input
-              type="text"
-              value={employeeForm.contactNumber}
-              onChange={(event) =>
-                setEmployeeForm((prev) => ({ ...prev, contactNumber: event.target.value }))
-              }
-              required
-            />
-          </label>
-          <label>
-            Employment Status
-            <select
-              value={employeeForm.employmentStatus}
-              onChange={(event) =>
-                setEmployeeForm((prev) => ({ ...prev, employmentStatus: event.target.value }))
-              }
-              required
-            >
-              {STATUS_OPTIONS.map((status) => (
-                <option key={status} value={status}>
-                  {status}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Join Date
-            <input
-              type="date"
-              value={employeeForm.joinDate}
-              onChange={(event) =>
-                setEmployeeForm((prev) => ({ ...prev, joinDate: event.target.value }))
-              }
-              required
-            />
-          </label>
-          <button type="submit" className="button primary">Create Employee</button>
-        </form>
-      </SectionCard>
+      {isAdminOrHR && (
+        <SectionCard title="Add Employee" subtitle="Creates a new employee profile with CNIC uniqueness checks">
+          <form className="grid-form" onSubmit={handleCreateEmployee}>
+            <label>
+              Full Name
+              <input
+                type="text"
+                value={employeeForm.fullName}
+                onChange={(event) =>
+                  setEmployeeForm((prev) => ({ ...prev, fullName: event.target.value }))
+                }
+                required
+              />
+            </label>
+            <label>
+              CNIC
+              <input
+                type="text"
+                value={employeeForm.cnic}
+                onChange={(event) =>
+                  setEmployeeForm((prev) => ({ ...prev, cnic: event.target.value }))
+                }
+                required
+              />
+            </label>
+            <label>
+              Department
+              <select
+                value={employeeForm.departmentId}
+                onChange={(event) =>
+                  setEmployeeForm((prev) => ({ ...prev, departmentId: event.target.value }))
+                }
+                required
+              >
+                <option value="">Select department</option>
+                {departments.map((department) => (
+                  <option key={department.DepartmentID} value={department.DepartmentID}>
+                    {department.DepartmentName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Designation
+              <input
+                type="text"
+                value={employeeForm.designation}
+                onChange={(event) =>
+                  setEmployeeForm((prev) => ({ ...prev, designation: event.target.value }))
+                }
+                required
+              />
+            </label>
+            <label>
+              Contact Number
+              <input
+                type="text"
+                value={employeeForm.contactNumber}
+                onChange={(event) =>
+                  setEmployeeForm((prev) => ({ ...prev, contactNumber: event.target.value }))
+                }
+                required
+              />
+            </label>
+            <label>
+              Employment Status
+              <select
+                value={employeeForm.employmentStatus}
+                onChange={(event) =>
+                  setEmployeeForm((prev) => ({ ...prev, employmentStatus: event.target.value }))
+                }
+                required
+              >
+                {STATUS_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Join Date
+              <input
+                type="date"
+                value={employeeForm.joinDate}
+                onChange={(event) =>
+                  setEmployeeForm((prev) => ({ ...prev, joinDate: event.target.value }))
+                }
+                required
+              />
+            </label>
+            <button type="submit" className="button primary">Create Employee</button>
+          </form>
+        </SectionCard>
+      )}
 
       <SectionCard title="Employees" subtitle="Status updates, history, and delete controls">
         <div className="table-wrap">
@@ -305,18 +311,20 @@ const EmployeesPage = () => {
                   <td>{formatDate(employee.JoinDate)}</td>
                   <td>
                     <div className="row-actions">
-                      <select
-                        value={employee.EmploymentStatus}
-                        onChange={(event) =>
-                          handleStatusUpdate(employee.EmployeeID, event.target.value)
-                        }
-                      >
-                        {STATUS_OPTIONS.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </select>
+                      {isAdminOrHR && (
+                        <select
+                          value={employee.EmploymentStatus}
+                          onChange={(event) =>
+                            handleStatusUpdate(employee.EmployeeID, event.target.value)
+                          }
+                        >
+                          {STATUS_OPTIONS.map((status) => (
+                            <option key={status} value={status}>
+                              {status}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <button
                         type="button"
                         className="button ghost"
@@ -324,14 +332,16 @@ const EmployeesPage = () => {
                       >
                         History
                       </button>
-                      <button
-                        type="button"
-                        className="button danger"
-                        onClick={() => handleDelete(employee.EmployeeID)}
-                        disabled={Boolean(employee.IsDeleted)}
-                      >
-                        Delete
-                      </button>
+                      {isAdminOrHR && (
+                        <button
+                          type="button"
+                          className="button danger"
+                          onClick={() => handleDelete(employee.EmployeeID)}
+                          disabled={Boolean(employee.IsDeleted)}
+                        >
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

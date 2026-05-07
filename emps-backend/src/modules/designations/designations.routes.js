@@ -12,7 +12,7 @@ const {
 
 const router = express.Router();
 
-router.get("/", authorize(ROLES.ADMIN, ROLES.HR), validate(listSchema), controller.list);
+router.get("/", authorize(ROLES.ADMIN, ROLES.HR, ROLES.FINANCE), validate(listSchema), controller.list);
 router.post("/", authorize(ROLES.ADMIN), validate(createSchema), controller.create);
 router.put("/:id", authorize(ROLES.ADMIN), validate(updateSchema), controller.update);
 router.delete("/:id", authorize(ROLES.ADMIN), validate(deleteSchema), controller.remove);

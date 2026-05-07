@@ -176,6 +176,8 @@ const PayrollPage = () => {
     }
   };
 
+  const isFinance = user?.role === ROLES.FINANCE;
+
   if (loading) {
     return <div className="loading-shell">Loading payroll...</div>;
   }
@@ -185,7 +187,7 @@ const PayrollPage = () => {
       {error && <p className="status error">{error}</p>}
       {message && <p className="status success">{message}</p>}
 
-      {user?.role !== ROLES.EMPLOYEE && (
+      {!isFinance && user?.role !== ROLES.EMPLOYEE && (
         <SectionCard title="Payroll Calculation" subtitle="Preview net salary using Basic + Overtime - Deductions">
           <form className="inline-form" onSubmit={submitPreview}>
             <label>
@@ -262,7 +264,7 @@ const PayrollPage = () => {
         </SectionCard>
       )}
 
-      {user?.role !== ROLES.EMPLOYEE && (
+      {!isFinance && user?.role !== ROLES.EMPLOYEE && (
         <SectionCard title="Process Payroll" subtitle="Process and lock payroll run for selected month/year">
           <form className="inline-form" onSubmit={submitProcess}>
             <label>
