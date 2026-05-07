@@ -15,6 +15,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import OvertimePage from "./pages/OvertimePage";
 import PayrollPage from "./pages/PayrollPage";
 import UnauthorizedPage from "./pages/UnauthorizedPage";
+import FundRequestsPage from "./pages/FundRequestsPage";
 
 const AuthAwareLoginRoute = () => {
   const { isAuthenticated, isReady } = useAuth();
@@ -30,7 +31,7 @@ const AuthAwareLoginRoute = () => {
   return <LoginPage />;
 };
 
-const allRoles = [ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE];
+const allRoles = [ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE, ROLES.FINANCE];
 
 const AppRoutes = () => (
   <Routes>
@@ -48,9 +49,13 @@ const AppRoutes = () => (
           <Route path="deductions" element={<DeductionsPage />} />
         </Route>
 
-        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.HR, ROLES.EMPLOYEE]} />}>
+        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.FINANCE, ROLES.EMPLOYEE]} />}>
           <Route path="leaves" element={<LeavesPage />} />
           <Route path="payroll" element={<PayrollPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.FINANCE]} />}>
+          <Route path="fund-requests" element={<FundRequestsPage />} />
         </Route>
 
         <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>

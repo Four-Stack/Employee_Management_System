@@ -27,12 +27,30 @@ body,
 }
 
 body {
-  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  font-family: Helvetica, "Plus Jakarta Sans", "Segoe UI", sans-serif;
   background:
     radial-gradient(circle at top left, rgba(217, 108, 61, 0.2), transparent 36%),
     radial-gradient(circle at 90% 10%, rgba(31, 122, 140, 0.2), transparent 30%),
     var(--paper);
   color: var(--ink-900);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: bold;
+}
+
+.overlay-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  backdrop-filter: blur(4px);
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
 }
 
 a {

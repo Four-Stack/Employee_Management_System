@@ -9,10 +9,10 @@ const idParams = z.object({
 const createSchema = z.object({
   body: z.object({
     fullName: z.string().min(2).max(100),
-    cnic: z.string().min(13).max(25),
+    cnic: z.string().regex(/^\d{5}-\d{7}-\d{1}$/, "CNIC must be in format 00000-0000000-0"),
     departmentId: z.coerce.number().int().positive(),
     designation: z.string().min(2).max(100),
-    contactNumber: z.string().min(7).max(20),
+    contactNumber: z.string().regex(/^0\d{3}-\d{7}$/, "Contact number must be in format 0300-0000000"),
     employmentStatus: z.enum(EMPLOYMENT_STATUSES),
     joinDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   }),
@@ -23,10 +23,10 @@ const createSchema = z.object({
 const updateSchema = z.object({
   body: z.object({
     fullName: z.string().min(2).max(100).optional(),
-    cnic: z.string().min(13).max(25).optional(),
+    cnic: z.string().regex(/^\d{5}-\d{7}-\d{1}$/, "CNIC must be in format 00000-0000000-0").optional(),
     departmentId: z.coerce.number().int().positive().optional(),
     designation: z.string().min(2).max(100).optional(),
-    contactNumber: z.string().min(7).max(20).optional(),
+    contactNumber: z.string().regex(/^0\d{3}-\d{7}$/, "Contact number must be in format 0300-0000000").optional(),
     employmentStatus: z.enum(EMPLOYMENT_STATUSES).optional(),
     joinDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }),

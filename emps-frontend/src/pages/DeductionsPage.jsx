@@ -12,6 +12,7 @@ const DeductionsPage = () => {
   const [deductionTypes, setDeductionTypes] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [reportRows, setReportRows] = useState([]);
+  const [wavingId, setWavingId] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -142,7 +143,19 @@ const DeductionsPage = () => {
         year: Number(reportFilter.year),
         employeeId: reportFilter.employeeId || undefined,
       });
-      setReportRows(rows);
+      setReportRows(rows || []);
+    } catch (requestError) {
+      setError(toReadableError(requestError));
+    }
+  };
+
+  const waiveDeduction = async (deductionId) => {
+    try {
+      await api.waiveDeduction(deductionId);
+      setMessage("Deduction waived successfully.");
+      setWavingId(null);
+      // Refresh report
+      fetchReport({ preventDefault: () => {} });
     } catch (requestError) {
       setError(toReadableError(requestError));
     }
@@ -391,7 +404,7 @@ const DeductionsPage = () => {
               ))}
               {reportRows.length === 0 && (
                 <tr>
-                  <td colSpan={3}>No deductions found for selected filters.</td>
+                  <td colSpan={6}>No deductions found for selected filters.</td>
                 </tr>
               )}
             </tbody>

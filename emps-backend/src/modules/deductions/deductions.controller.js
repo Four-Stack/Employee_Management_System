@@ -17,8 +17,14 @@ const report = catchAsync(async (req, res) => {
   sendSuccess(res, data, "Deduction report fetched");
 });
 
+const waive = catchAsync(async (req, res) => {
+  const data = await service.waiveDeduction(req.params.id);
+  sendSuccess(res, data, "Deduction waived");
+});
+
 module.exports = {
   create,
   latePenaltyRun,
   report,
+  waive,
 };

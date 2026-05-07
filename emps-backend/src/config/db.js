@@ -9,7 +9,10 @@ const dbConfig = {
   user: env.db.user,
   password: env.db.password,
   port: env.db.port,
-  options: env.db.options,
+  options: {
+    ...env.db.options,
+    requestTimeout: 60000,
+  },
   pool: {
     max: 10,
     min: 0,
@@ -45,6 +48,10 @@ const closePool = async () => {
 const buildRequest = async (inputs = [], transaction = null) => {
   const source = transaction || (await getPool());
   const request = source.request();
+  // Set timeout directly on the request object for tedious
+  if (request.setTimeout) {
+    request.setTimeout(60000);
+  }
   for (const input of inputs) {
     request.input(input.name, input.type, input.value);
   }

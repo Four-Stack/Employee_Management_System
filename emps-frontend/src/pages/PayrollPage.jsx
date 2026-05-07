@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import SectionCard from "../components/SectionCard";
+import PayslipReceipt from "../components/PayslipReceipt";
 import ROLES from "../constants/roles";
 import { useAuth } from "../context/AuthContext";
 import { getCurrentPeriod } from "../utils/date";
@@ -7,6 +9,7 @@ import { formatCurrency, formatDate, toReadableError } from "../utils/format";
 
 const PayrollPage = () => {
   const { api, user } = useAuth();
+  const navigate = useNavigate();
   const period = getCurrentPeriod();
 
   const [employees, setEmployees] = useState([]);
@@ -16,6 +19,10 @@ const PayrollPage = () => {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [bankAccounts, setBankAccounts] = useState([]);
+  const [selectedBankAccount, setSelectedBankAccount] = useState(null);
+  const [showPayslip, setShowPayslip] = useState(false);
+  const [payslipData, setPayslipData] = useState(null);
 
   const [previewForm, setPreviewForm] = useState({
     month: period.month,
@@ -26,6 +33,7 @@ const PayrollPage = () => {
   const [processForm, setProcessForm] = useState({
     month: period.month,
     year: period.year,
+    bankAccountId: "",
   });
 
   const [historyFilter, setHistoryFilter] = useState({
@@ -41,13 +49,6 @@ const PayrollPage = () => {
   });
 
   useEffect(() => {
-    if (user?.role === ROLES.EMPLOYEE && user?.employeeId) {
-      setPayslipForm((prev) => ({ ...prev, employeeId: String(user.employeeId) }));
-      setHistoryFilter((prev) => ({ ...prev, employeeId: String(user.employeeId) }));
-    }
-  }, [user]);
-
-  useEffect(() => {
     let ignore = false;
 
     const load = async () => {
@@ -56,15 +57,22 @@ const PayrollPage = () => {
 
         if (user?.role !== ROLES.EMPLOYEE) {
           requests.push(api.listEmployees({ includeDeleted: false }));
+          requests.push(api.listBankAccounts());
         } else {
+          requests.push(Promise.resolve([]));
           requests.push(Promise.resolve([]));
         }
 
-        const [historyData, employeeData] = await Promise.all(requests);
+        const [historyData, employeeData, bankAccountsData] = await Promise.all(requests);
 
         if (!ignore) {
           setHistoryRows(historyData);
           setEmployees(employeeData);
+          setBankAccounts(bankAccountsData || []);
+          if (bankAccountsData?.length > 0) {
+            setProcessForm(prev => ({ ...prev, bankAccountId: String(bankAccountsData[0].BankAccountID) }));
+            setSelectedBankAccount(bankAccountsData[0]);
+          }
         }
       } catch (requestError) {
         if (!ignore) {
@@ -82,6 +90,12 @@ const PayrollPage = () => {
       ignore = true;
     };
   }, [api, period.month, period.year, user?.role]);
+
+  const handleBankAccountChange = (bankAccountId) => {
+    setProcessForm(prev => ({ ...prev, bankAccountId }));
+    const account = bankAccounts.find(acc => String(acc.BankAccountID) === bankAccountId);
+    setSelectedBankAccount(account || null);
+  };
 
   const submitPreview = async (event) => {
     event.preventDefault();
@@ -105,15 +119,25 @@ const PayrollPage = () => {
     event.preventDefault();
     setError("");
     setMessage("");
+    setShowPayslip(false); setPayslipData(null);
 
     try {
       const result = await api.payrollProcess({
         month: Number(processForm.month),
         year: Number(processForm.year),
+        bankAccountId: processForm.bankAccountId ? Number(processForm.bankAccountId) : undefined,
       });
       setMessage(`Payroll processed for ${result.recordsProcessed} records.`);
+      if (result.payslipData) {
+        setPayslipData(result.payslipData);
+        setShowPayslip(true);
+      }
     } catch (requestError) {
-      setError(toReadableError(requestError));
+      const errorMsg = toReadableError(requestError);
+      setError(errorMsg);
+      if (errorMsg.includes("INSUFFICIENT_FUNDS")) {
+        setError("Insufficient funds in bank account. A fund request has been sent to the Finance department.");
+      }
     }
   };
 
@@ -264,9 +288,40 @@ const PayrollPage = () => {
                 }
               />
             </label>
+            <label>
+              Bank Account
+              <select
+                value={processForm.bankAccountId}
+                onChange={(event) => handleBankAccountChange(event.target.value)}
+              >
+                <option value="">Select Bank Account</option>
+                {bankAccounts.map((account) => (
+                  <option key={account.BankAccountID} value={account.BankAccountID}>
+                    {account.BankName} - Balance: {formatCurrency(account.Balance)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {selectedBankAccount && (
+              <div className="bank-info">
+                <p><strong>Selected Account:</strong> {selectedBankAccount.BankName}</p>
+                <p><strong>Available Balance:</strong> {formatCurrency(selectedBankAccount.Balance)}</p>
+              </div>
+            )}
             <button type="submit" className="button primary">Process Payroll</button>
           </form>
-        </SectionCard>
+
+          </SectionCard>
+      )}
+
+      {showPayslip && payslipData && (
+        <PayslipReceipt
+          payslipData={payslipData}
+          onClose={() => {
+            setShowPayslip(false);
+            setPayslipData(null);
+          }}
+        />
       )}
 
       <SectionCard title="Payroll History" subtitle="Search historical payroll entries">

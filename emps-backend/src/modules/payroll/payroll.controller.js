@@ -8,8 +8,20 @@ const calculate = catchAsync(async (req, res) => {
 });
 
 const processPayroll = catchAsync(async (req, res) => {
-  const data = await service.processPayroll(req.body, req.user);
-  sendSuccess(res, data, "Payroll processed successfully");
+  const { month, year, bankAccountId } = req.body;
+  const data = await service.processPayroll({ month, year, bankAccountId }, req.user);
+  res.json({
+    success: true,
+    data: {
+      ...data,
+      payslipHTML: undefined,
+    },
+    message: "Payroll processed successfully",
+    errorCode: null,
+  });
+  if (data.payslipHTML) {
+    res.locals.payslipHTML = data.payslipHTML;
+  }
 });
 
 const history = catchAsync(async (req, res) => {

@@ -173,6 +173,8 @@ export const createApiClient = (authBridge) => {
     runLatePenalty: (body) =>
       request("/deductions/late-penalty/run", { method: "POST", body }),
     deductionReport: (query) => request("/deductions/report", { query }),
+    waiveDeduction: (id) =>
+      request(`/deductions/${id}/waive`, { method: "PATCH" }),
 
     payrollCalculate: (body) =>
       request("/payroll/calculate", { method: "POST", body }),
@@ -180,5 +182,17 @@ export const createApiClient = (authBridge) => {
     payrollHistory: (query) => request("/payroll/history", { query }),
     payrollPayslip: ({ employeeId, year, month }) =>
       request(`/payroll/payslip/${employeeId}/${year}/${month}`),
+
+    listBankAccounts: (query) => request("/bank-accounts", { query }),
+    updateBankAccountBalance: (id, body) =>
+      request(`/bank-accounts/${id}/balance`, { method: "PUT", body }),
+
+    createFundRequest: (body) =>
+      request("/fund-requests", { method: "POST", body }),
+    listFundRequests: (query) => request("/fund-requests", { query }),
+    approveFundRequest: (id) =>
+      request(`/fund-requests/${id}/approve`, { method: "PUT" }),
+    rejectFundRequest: (id) =>
+      request(`/fund-requests/${id}/reject`, { method: "PUT" }),
   };
 };

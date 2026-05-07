@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import SectionCard from "../components/SectionCard";
 import ROLES from "../constants/roles";
 import { useAuth } from "../context/AuthContext";
@@ -7,6 +8,7 @@ import { formatCurrency, toReadableError } from "../utils/format";
 
 const DashboardPage = () => {
   const { api, user } = useAuth();
+  const navigate = useNavigate();
   const period = getCurrentPeriod();
 
   const [state, setState] = useState({
@@ -79,7 +81,11 @@ const DashboardPage = () => {
 
       <section className="metric-grid">
         {user?.role !== ROLES.EMPLOYEE && (
-          <article className="metric-card">
+          <article
+            className="metric-card clickable"
+            onClick={() => navigate("/employees")}
+            style={{ cursor: "pointer" }}
+          >
             <p>Total active employees</p>
             <h3>{state.employeeCount}</h3>
           </article>

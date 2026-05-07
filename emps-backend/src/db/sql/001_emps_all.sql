@@ -263,192 +263,82 @@ BEGIN TRY
     );
   END;
 
-  -- Migrate pre-normalized installs to the BCNF-oriented structure.
-  IF OBJECT_ID('Employees', 'U') IS NOT NULL
+  IF OBJECT_ID('CompanyBankAccounts', 'U') IS NULL
   BEGIN
-    IF COL_LENGTH('Employees', 'DesignationID') IS NULL
-      ALTER TABLE Employees ADD DesignationID INT NULL;
-
-    IF COL_LENGTH('Employees', 'Designation') IS NOT NULL
-    BEGIN
-      DECLARE @EmployeeDesignationMapSql NVARCHAR(MAX);
-
-      IF COL_LENGTH('Employees', 'DepartmentID') IS NOT NULL
-      BEGIN
-        SET @EmployeeDesignationMapSql = N'
-          UPDATE e
-          SET DesignationID = d.DesignationID
-          FROM Employees e
-          INNER JOIN Designations d
-            ON d.DesignationTitle = e.Designation
-           AND d.DepartmentID = e.DepartmentID
-          WHERE e.DesignationID IS NULL;
-        ';
-      END;
-      ELSE
-      BEGIN
-        SET @EmployeeDesignationMapSql = N'
-          UPDATE e
-          SET DesignationID = d.DesignationID
-          FROM Employees e
-          INNER JOIN Designations d ON d.DesignationTitle = e.Designation
-          WHERE e.DesignationID IS NULL;
-        ';
-      END;
-
-      EXEC sp_executesql @EmployeeDesignationMapSql;
-    END;
-
-    IF EXISTS (SELECT 1 FROM Employees WHERE DesignationID IS NULL)
-      THROW 50010, 'Cannot normalize Employees.DesignationID; some rows do not map to Designations.', 1;
-
-    IF NOT EXISTS (
-      SELECT 1
-      FROM sys.foreign_keys
-      WHERE name = 'FK_Employee_Designation'
-        AND parent_object_id = OBJECT_ID('Employees')
-    )
-      ALTER TABLE Employees
-      ADD CONSTRAINT FK_Employee_Designation
-      FOREIGN KEY (DesignationID) REFERENCES Designations(DesignationID);
-
-    ALTER TABLE Employees ALTER COLUMN DesignationID INT NOT NULL;
-
-    IF COL_LENGTH('Employees', 'DepartmentID') IS NOT NULL
-    BEGIN
-      IF EXISTS (
-        SELECT 1
-        FROM sys.foreign_keys
-        WHERE name = 'FK_Employee_Department'
-          AND parent_object_id = OBJECT_ID('Employees')
-      )
-        ALTER TABLE Employees DROP CONSTRAINT FK_Employee_Department;
-
-      ALTER TABLE Employees DROP COLUMN DepartmentID;
-    END;
-
-    IF COL_LENGTH('Employees', 'Designation') IS NOT NULL
-      ALTER TABLE Employees DROP COLUMN Designation;
+    CREATE TABLE CompanyBankAccounts (
+      BankAccountID INT IDENTITY(1,1) PRIMARY KEY,
+      BankName VARCHAR(50) NOT NULL UNIQUE CHECK (BankName IN ('Faysal Bank', 'Meezan Bank')),
+      AccountNumber VARCHAR(50) NOT NULL UNIQUE,
+      Balance DECIMAL(12,2) NOT NULL DEFAULT 0 CHECK (Balance >= 0),
+      IsActive BIT NOT NULL DEFAULT 1,
+      CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+      UpdatedAt DATETIME2 NULL
+    );
   END;
 
-  IF OBJECT_ID('OvertimeRates', 'U') IS NOT NULL
+  IF OBJECT_ID('FundRequests', 'U') IS NULL
   BEGIN
-    IF COL_LENGTH('OvertimeRates', 'DesignationID') IS NULL
-      ALTER TABLE OvertimeRates ADD DesignationID INT NULL;
-
-    IF COL_LENGTH('OvertimeRates', 'DesignationTitle') IS NOT NULL
-    BEGIN
-      EXEC sp_executesql N'
-        UPDATE r
-        SET DesignationID = d.DesignationID
-        FROM OvertimeRates r
-        INNER JOIN Designations d ON d.DesignationTitle = r.DesignationTitle
-        WHERE r.DesignationID IS NULL;
-      ';
-    END;
-
-    IF EXISTS (SELECT 1 FROM OvertimeRates WHERE DesignationID IS NULL)
-      THROW 50011, 'Cannot normalize OvertimeRates.DesignationID; some rows do not map to Designations.', 1;
-
-    IF NOT EXISTS (
-      SELECT 1
-      FROM sys.foreign_keys
-      WHERE name = 'FK_OvertimeRates_Designation'
-        AND parent_object_id = OBJECT_ID('OvertimeRates')
-    )
-      ALTER TABLE OvertimeRates
-      ADD CONSTRAINT FK_OvertimeRates_Designation
-      FOREIGN KEY (DesignationID) REFERENCES Designations(DesignationID);
-
-    ALTER TABLE OvertimeRates ALTER COLUMN DesignationID INT NOT NULL;
-
-    IF NOT EXISTS (
-      SELECT 1
-      FROM sys.indexes
-      WHERE name = 'UQ_OvertimeRates_DesignationID'
-        AND object_id = OBJECT_ID('OvertimeRates')
-    )
-      CREATE UNIQUE INDEX UQ_OvertimeRates_DesignationID
-      ON OvertimeRates (DesignationID);
-
-    IF COL_LENGTH('OvertimeRates', 'DesignationTitle') IS NOT NULL
-      ALTER TABLE OvertimeRates DROP COLUMN DesignationTitle;
+    CREATE TABLE FundRequests (
+      FundRequestID INT IDENTITY(1,1) PRIMARY KEY,
+      RequestedBy INT NOT NULL,
+      Amount DECIMAL(12,2) NOT NULL CHECK (Amount > 0),
+      Reason VARCHAR(500) NOT NULL,
+      Status VARCHAR(20) NOT NULL DEFAULT 'Pending' CHECK (Status IN ('Pending', 'Approved', 'Rejected')),
+      RequestedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+      ProcessedAt DATETIME2 NULL,
+      CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+      UpdatedAt DATETIME2 NULL,
+      CONSTRAINT FK_FundRequest_User FOREIGN KEY (RequestedBy) REFERENCES Users(UserID)
+    );
   END;
 
-  IF OBJECT_ID('EmploymentHistory', 'U') IS NOT NULL
+  -- Alter existing tables to add new columns
+  -- Deductions table updates
+  IF COL_LENGTH('Deductions', 'IsWaived') IS NULL
   BEGIN
-    IF COL_LENGTH('EmploymentHistory', 'OldDesignationID') IS NULL
-      ALTER TABLE EmploymentHistory ADD OldDesignationID INT NULL;
-    IF COL_LENGTH('EmploymentHistory', 'NewDesignationID') IS NULL
-      ALTER TABLE EmploymentHistory ADD NewDesignationID INT NULL;
-
-    IF COL_LENGTH('EmploymentHistory', 'OldDesignation') IS NOT NULL
-    BEGIN
-      EXEC sp_executesql N'
-        UPDATE h
-        SET OldDesignationID = d.DesignationID
-        FROM EmploymentHistory h
-        LEFT JOIN Designations d ON d.DesignationTitle = h.OldDesignation
-        WHERE h.OldDesignationID IS NULL;
-      ';
-    END;
-
-    IF COL_LENGTH('EmploymentHistory', 'NewDesignation') IS NOT NULL
-    BEGIN
-      EXEC sp_executesql N'
-        UPDATE h
-        SET NewDesignationID = d.DesignationID
-        FROM EmploymentHistory h
-        INNER JOIN Designations d ON d.DesignationTitle = h.NewDesignation
-        WHERE h.NewDesignationID IS NULL;
-      ';
-    END;
-
-    IF EXISTS (SELECT 1 FROM EmploymentHistory WHERE NewDesignationID IS NULL)
-      THROW 50012, 'Cannot normalize EmploymentHistory.NewDesignationID; some rows do not map to Designations.', 1;
-
-    IF NOT EXISTS (
-      SELECT 1
-      FROM sys.foreign_keys
-      WHERE name = 'FK_History_OldDesignation'
-        AND parent_object_id = OBJECT_ID('EmploymentHistory')
-    )
-      ALTER TABLE EmploymentHistory
-      ADD CONSTRAINT FK_History_OldDesignation
-      FOREIGN KEY (OldDesignationID) REFERENCES Designations(DesignationID);
-
-    IF NOT EXISTS (
-      SELECT 1
-      FROM sys.foreign_keys
-      WHERE name = 'FK_History_NewDesignation'
-        AND parent_object_id = OBJECT_ID('EmploymentHistory')
-    )
-      ALTER TABLE EmploymentHistory
-      ADD CONSTRAINT FK_History_NewDesignation
-      FOREIGN KEY (NewDesignationID) REFERENCES Designations(DesignationID);
-
-    ALTER TABLE EmploymentHistory ALTER COLUMN NewDesignationID INT NOT NULL;
-
-    IF COL_LENGTH('EmploymentHistory', 'OldDesignation') IS NOT NULL
-      ALTER TABLE EmploymentHistory DROP COLUMN OldDesignation;
-    IF COL_LENGTH('EmploymentHistory', 'NewDesignation') IS NOT NULL
-      ALTER TABLE EmploymentHistory DROP COLUMN NewDesignation;
+    ALTER TABLE Deductions ADD IsWaived BIT NOT NULL DEFAULT 0;
   END;
 
-  IF OBJECT_ID('Payroll', 'U') IS NOT NULL
+  IF COL_LENGTH('Deductions', 'DeductionStatus') IS NULL
   BEGIN
-    IF COL_LENGTH('Payroll', 'NetSalary') IS NULL
+    ALTER TABLE Deductions ADD DeductionStatus VARCHAR(20) NOT NULL DEFAULT 'Applied'
+      CHECK (DeductionStatus IN ('Pending', 'Applied', 'Waived'));
+  END;
+
+  IF COL_LENGTH('Deductions', 'LeaveID') IS NULL
+  BEGIN
+    ALTER TABLE Deductions ADD LeaveID INT NULL;
+    IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Deduction_Leave')
     BEGIN
-      ALTER TABLE Payroll
-      ADD NetSalary AS CAST(BasicSalary + OvertimePay - TotalDeductions AS DECIMAL(10,2)) PERSISTED;
-    END;
-    ELSE IF COLUMNPROPERTY(OBJECT_ID('Payroll'), 'NetSalary', 'IsComputed') = 0
-    BEGIN
-      ALTER TABLE Payroll DROP COLUMN NetSalary;
-      ALTER TABLE Payroll
-      ADD NetSalary AS CAST(BasicSalary + OvertimePay - TotalDeductions AS DECIMAL(10,2)) PERSISTED;
+      ALTER TABLE Deductions ADD CONSTRAINT FK_Deduction_Leave
+        FOREIGN KEY (LeaveID) REFERENCES Leaves(LeaveID);
     END;
   END;
+
+  -- Payroll table update
+  IF COL_LENGTH('Payroll', 'BankAccountID') IS NULL
+  BEGIN
+    ALTER TABLE Payroll ADD BankAccountID INT NULL;
+    IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Payroll_BankAccount')
+    BEGIN
+      ALTER TABLE Payroll ADD CONSTRAINT FK_Payroll_BankAccount
+        FOREIGN KEY (BankAccountID) REFERENCES CompanyBankAccounts(BankAccountID);
+    END;
+  END;
+
+  -- Update Users table to support Finance role
+  IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('Users') AND name = 'CHK_UserRole')
+  BEGIN
+    ALTER TABLE Users DROP CONSTRAINT CHK_UserRole;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID('Users') AND name = 'CHK_UserRole')
+  BEGIN
+    ALTER TABLE Users ADD CONSTRAINT CHK_UserRole
+      CHECK (UserRole IN ('Admin', 'HR', 'Employee', 'Finance'));
+  END;
+
+  -- Note: Migration logic removed. Tables are now created with the new BCNF schema.
+  -- If upgrading from an older schema, run a separate migration script.
 
   COMMIT TRANSACTION;
 END TRY
@@ -603,7 +493,7 @@ BEGIN TRY
   IF NOT EXISTS (SELECT 1 FROM Users WHERE Username = 'admin')
   BEGIN
     INSERT INTO Users (EmployeeID, Username, PasswordHash, UserRole, IsActive)
-    VALUES (NULL, 'admin', '$2a$10$9GVifEgS/usctp0JiuKX8.d46nuxyDm1VPZypztqd1s2etAWx08nm', 'Admin', 1);
+    VALUES (NULL, 'admin', '$2a$10$XqPX5A.Mr6NytYRYEciTIeRWtIly5z6Q2RlhSM2XpeXiYnUiyxDRO', 'Admin', 1);
   END;
 
   ;WITH UserSeed AS (
@@ -676,6 +566,32 @@ BEGIN TRY
       AND h.NewDesignationID = newD.DesignationID
       AND h.ChangeDate = s.ChangeDate
   );
+
+  
+  -- Seed Company Bank Accounts
+  IF NOT EXISTS (SELECT 1 FROM CompanyBankAccounts WHERE BankName = 'Faysal Bank')
+  BEGIN
+    INSERT INTO CompanyBankAccounts (BankName, AccountNumber, Balance)
+    VALUES ('Faysal Bank', 'FK-001234567890', 5000000.00);
+  END;
+
+  IF NOT EXISTS (SELECT 1 FROM CompanyBankAccounts WHERE BankName = 'Meezan Bank')
+  BEGIN
+    INSERT INTO CompanyBankAccounts (BankName, AccountNumber, Balance)
+    VALUES ('Meezan Bank', 'MB-098765432101', 3000000.00);
+  END;
+
+  -- Seed Finance User (linked to Omar Farooq, Finance Manager)
+  IF NOT EXISTS (SELECT 1 FROM Users WHERE Username = 'omar.finance')
+  BEGIN
+    DECLARE @financeEmployeeId INT;
+    SELECT @financeEmployeeId = EmployeeID FROM Employees WHERE CNIC = '35202-0000006-6';
+    IF @financeEmployeeId IS NOT NULL
+    BEGIN
+      INSERT INTO Users (EmployeeID, Username, PasswordHash, UserRole, IsActive)
+      VALUES (@financeEmployeeId, 'omar.finance', '$2a$10$IT5lPE92uA71ZegMxlCvi.dV78rFFM/zShaTRwg2C6zCEUBRhFCra', 'Finance', 1);
+    END;
+  END;
 
   COMMIT TRANSACTION;
 END TRY

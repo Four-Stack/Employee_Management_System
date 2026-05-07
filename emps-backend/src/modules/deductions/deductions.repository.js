@@ -92,15 +92,14 @@ const insertLatePenalties = async (
 const report = async (month, year, employeeId = null) => {
   const result = await query({
     text: `
-      SELECT d.EmployeeID, e.FullName, dt.TypeName, SUM(d.Amount) AS TotalAmount
+      SELECT d.DeductionID, d.EmployeeID, e.FullName, dt.TypeName, d.Amount, d.DeductionStatus, d.IsWaived, d.DeductionDate, d.Note
       FROM Deductions d
       INNER JOIN Employees e ON e.EmployeeID = d.EmployeeID
       INNER JOIN DeductionTypes dt ON dt.DeductionTypeID = d.DeductionTypeID
       WHERE MONTH(d.DeductionDate) = @month
         AND YEAR(d.DeductionDate) = @year
         AND (@employeeId IS NULL OR d.EmployeeID = @employeeId)
-      GROUP BY d.EmployeeID, e.FullName, dt.TypeName
-      ORDER BY e.FullName, dt.TypeName
+      ORDER BY e.FullName, d.DeductionDate
     `,
     inputs: [
       { name: "month", type: sql.Int, value: month },
@@ -111,10 +110,29 @@ const report = async (month, year, employeeId = null) => {
   return result.recordset;
 };
 
+const updateStatus = async (deductionId, isWaived, status, transaction = null) => {
+  const result = await query({
+    text: `
+      UPDATE Deductions
+      SET IsWaived = @isWaived, DeductionStatus = @status, UpdatedAt = SYSUTCDATETIME()
+      WHERE DeductionID = @deductionId
+      OUTPUT INSERTED.DeductionID, INSERTED.IsWaived, INSERTED.DeductionStatus
+    `,
+    inputs: [
+      { name: "deductionId", type: sql.Int, value: deductionId },
+      { name: "isWaived", type: sql.Bit, value: isWaived },
+      { name: "status", type: sql.VarChar(20), value: status },
+    ],
+    transaction,
+  });
+  return result.recordset[0] || null;
+};
+
 module.exports = {
   create,
   findDeductionTypeById,
   findDeductionTypeByName,
   insertLatePenalties,
   report,
+  updateStatus,
 };

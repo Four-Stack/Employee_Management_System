@@ -38,23 +38,17 @@ const create = async (payload, actor) => {
     departmentId: payload.departmentId,
   });
 
-  return withTransaction(async (transaction) => {
-    const employee = await repository.create(
-      {
-        ...payload,
-        designationId: designation.DesignationID,
-      },
-      transaction
-    );
-    await repository.insertHistory(
-      employee.EmployeeID,
-      designation.DesignationTitle,
-      designation.DesignationTitle,
-      actor.username || "System",
-      transaction
-    );
-    return employee;
+  const employee = await repository.create({
+    ...payload,
+    designationId: designation.DesignationID,
   });
+  await repository.insertHistory(
+    employee.EmployeeID,
+    designation.DesignationTitle,
+    designation.DesignationTitle,
+    actor.username || "System"
+  );
+  return employee;
 };
 
 const update = async (employeeId, payload, actor) => {

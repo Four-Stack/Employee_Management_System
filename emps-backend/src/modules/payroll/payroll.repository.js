@@ -62,6 +62,7 @@ const upsertPayrollRecord = async (
     basicSalary,
     overtimePay,
     totalDeductions,
+    bankAccountId = null,
   },
   transaction = null
 ) => {
@@ -76,12 +77,13 @@ const upsertPayrollRecord = async (
         UPDATE SET BasicSalary = @basicSalary,
                    OvertimePay = @overtimePay,
                    TotalDeductions = @totalDeductions,
+                   BankAccountID = @bankAccountId,
                    UpdatedAt = SYSUTCDATETIME()
       WHEN NOT MATCHED THEN
-        INSERT (EmployeeID, SalaryMonth, SalaryYear, BasicSalary, OvertimePay, TotalDeductions)
-        VALUES (@employeeId, @month, @year, @basicSalary, @overtimePay, @totalDeductions)
+        INSERT (EmployeeID, SalaryMonth, SalaryYear, BasicSalary, OvertimePay, TotalDeductions, BankAccountID)
+        VALUES (@employeeId, @month, @year, @basicSalary, @overtimePay, @totalDeductions, @bankAccountId)
       OUTPUT inserted.PayrollID, inserted.EmployeeID, inserted.SalaryMonth, inserted.SalaryYear,
-             inserted.BasicSalary, inserted.OvertimePay, inserted.TotalDeductions, inserted.NetSalary;
+             inserted.BasicSalary, inserted.OvertimePay, inserted.TotalDeductions, inserted.NetSalary, inserted.BankAccountID;
     `,
     inputs: [
       { name: "employeeId", type: sql.Int, value: employeeId },
@@ -94,6 +96,62 @@ const upsertPayrollRecord = async (
         type: sql.Decimal(10, 2),
         value: totalDeductions,
       },
+      {
+        name: "bankAccountId",
+        type: sql.Int,
+        value: bankAccountId,
+      },
+    ],
+    transaction,
+  });
+  return result.recordset[0];
+};
+
+const getPendingDeductions = async (month, year) => {
+  const result = await query({
+    text: `
+      SELECT COUNT(*) AS PendingCount
+      FROM Deductions
+      WHERE DeductionStatus = 'Pending'
+        AND MONTH(DeductionDate) = @month
+        AND YEAR(DeductionDate) = @year
+    `,
+    inputs: [
+      { name: "month", type: sql.Int, value: month },
+      { name: "year", type: sql.Int, value: year },
+    ],
+  });
+  return result.recordset[0].PendingCount || 0;
+};
+
+const deductFromBankAccount = async (bankAccountId, amount, transaction = null) => {
+  const result = await query({
+    text: `
+      UPDATE CompanyBankAccounts
+      SET Balance = Balance - @amount, UpdatedAt = SYSUTCDATETIME()
+      WHERE BankAccountID = @bankAccountId AND Balance >= @amount
+      OUTPUT INSERTED.BankAccountID, INSERTED.Balance
+    `,
+    inputs: [
+      { name: "bankAccountId", type: sql.Int, value: bankAccountId },
+      { name: "amount", type: sql.Decimal(12, 2), value: amount },
+    ],
+    transaction,
+  });
+  return result.recordset[0] || null;
+};
+
+const createFundRequest = async (requestedBy, amount, reason, transaction = null) => {
+  const result = await query({
+    text: `
+      INSERT INTO FundRequests (RequestedBy, Amount, Reason)
+      OUTPUT INSERTED.FundRequestID, INSERTED.RequestedBy, INSERTED.Amount, INSERTED.Reason, INSERTED.Status
+      VALUES (@requestedBy, @amount, @reason)
+    `,
+    inputs: [
+      { name: "requestedBy", type: sql.Int, value: requestedBy },
+      { name: "amount", type: sql.Decimal(12, 2), value: amount },
+      { name: "reason", type: sql.VarChar(500), value: reason },
     ],
     transaction,
   });
@@ -241,6 +299,9 @@ module.exports = {
   listPayrollEligibleEmployees,
   getPeriodOvertime,
   getPeriodDeductions,
+  getPendingDeductions,
+  deductFromBankAccount,
+  createFundRequest,
   upsertPayrollRecord,
   findPayrollRun,
   upsertPayrollRun,

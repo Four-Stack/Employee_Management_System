@@ -32,8 +32,17 @@ const reportSchema = z.object({
   }),
 });
 
+const waiveSchema = z.object({
+  body: z.object({}).optional().default({}),
+  params: z.object({
+    id: z.coerce.number().int().positive(),
+  }),
+  query: z.object({}).optional().default({}),
+});
+
 module.exports = {
   createSchema,
   latePenaltySchema,
   reportSchema,
+  waiveSchema,
 };

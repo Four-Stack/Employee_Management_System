@@ -14,6 +14,7 @@ const processSchema = z.object({
   body: z.object({
     month: z.coerce.number().int().min(1).max(12),
     year: z.coerce.number().int().min(2000),
+    bankAccountId: z.coerce.number().int().positive().optional(),
   }),
   params: z.object({}).optional().default({}),
   query: z.object({}).optional().default({}),

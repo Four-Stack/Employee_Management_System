@@ -44,8 +44,17 @@ const runLatePenalty = async ({ month, year, amountPerLate }) =>
 const report = async (query) =>
   repository.report(query.month, query.year, query.employeeId);
 
+const waiveDeduction = async (deductionId) => {
+  const result = await repository.updateStatus(deductionId, 1, "Waived");
+  if (!result) {
+    throw new ApiError(404, "Deduction not found", "DEDUCTION_NOT_FOUND");
+  }
+  return result;
+};
+
 module.exports = {
   create,
   runLatePenalty,
   report,
+  waiveDeduction,
 };
