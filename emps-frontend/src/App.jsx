@@ -8,6 +8,7 @@ import AttendancePage from "./pages/AttendancePage";
 import DashboardPage from "./pages/DashboardPage";
 import DeductionsPage from "./pages/DeductionsPage";
 import EmployeesPage from "./pages/EmployeesPage";
+import EmployeePortalPage from "./pages/EmployeePortalPage";
 import LeavesPage from "./pages/LeavesPage";
 import LoginPage from "./pages/LoginPage";
 import MasterDataPage from "./pages/MasterDataPage";
@@ -15,7 +16,6 @@ import NotFoundPage from "./pages/NotFoundPage";
 import OvertimePage from "./pages/OvertimePage";
 import PayrollPage from "./pages/PayrollPage";
 import UnauthorizedPage from "./pages/UnauthorizedPage";
-import FundRequestsPage from "./pages/FundRequestsPage";
 
 const AuthAwareLoginRoute = () => {
   const { isAuthenticated, isReady } = useAuth();
@@ -42,6 +42,7 @@ const AppRoutes = () => (
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
 
+        {/* Admin + HR + Finance: employee management */}
         <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.HR, ROLES.FINANCE]} />}>
           <Route path="employees" element={<EmployeesPage />} />
           <Route path="attendance" element={<AttendancePage />} />
@@ -49,15 +50,22 @@ const AppRoutes = () => (
           <Route path="deductions" element={<DeductionsPage />} />
         </Route>
 
-        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.HR, ROLES.FINANCE, ROLES.EMPLOYEE]} />}>
+        {/* HR + Admin: leave management (list view) */}
+        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.HR]} />}>
           <Route path="leaves" element={<LeavesPage />} />
+        </Route>
+
+        {/* Admin + Finance only: payroll */}
+        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.FINANCE]} />}>
           <Route path="payroll" element={<PayrollPage />} />
         </Route>
 
-        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.FINANCE]} />}>
-          <Route path="fund-requests" element={<FundRequestsPage />} />
+        {/* Employee portal: leave requests, balance, payslips, attendance review */}
+        <Route element={<ProtectedRoute roles={[ROLES.EMPLOYEE]} />}>
+          <Route path="my-portal" element={<EmployeePortalPage />} />
         </Route>
 
+        {/* Admin only */}
         <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
           <Route path="master-data" element={<MasterDataPage />} />
         </Route>

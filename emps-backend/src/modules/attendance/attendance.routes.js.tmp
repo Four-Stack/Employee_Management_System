@@ -1,0 +1,94 @@
+
+// ── POST /api/attendance/review-request ────────────────────────────────────────
+// Employee files an attendance correction request
+router.post("/review-request", auth, catchAsync(async (req, res) => {
+  const { attendanceDate, requestedStatus, reason } = req.body;
+  const employeeId = req.user.employeeId;
+
+  if (!employeeId) {
+    return res.status(403).json({ success: false, message: "Employee profile not linked to account" });
+  }
+  if (!attendanceDate || !/^\d{4}-\d{2}-\d{2}$/.test(attendanceDate)) {
+    return res.status(400).json({ success: false, message: "attendanceDate must be YYYY-MM-DD" });
+  }
+  const VALID = ["Present", "Absent", "Late", "Leave"];
+  if (!requestedStatus || !VALID.includes(requestedStatus)) {
+    return res.status(400).json({ success: false, message: `requestedStatus must be one of: ${VALID.join(", ")}` });
+  }
+  if (!reason || reason.trim().length < 5) {
+    return res.status(400).json({ success: false, message: "reason is required (min 5 chars)" });
+  }
+
+  const pool = await getPool();
+
+  // Get current attendance record
+  const existing = await pool.request()
+    .input("empId", sql.Int, employeeId)
+    .input("aDate", sql.Date, attendanceDate)
+    .query(`SELECT AttendanceStatus FROM Attendance WHERE EmployeeID = @empId AND AttendanceDate = @aDate`);
+
+  const currentStatus = existing.recordset[0]?.AttendanceStatus || "Not Marked";
+
+  // Check for duplicate pending review
+  const dupCheck = await pool.request()
+    .input("empId", sql.Int, employeeId)
+    .input("aDate", sql.Date, attendanceDate)
+    .query(`SELECT ReviewID FROM AttendanceReviews WHERE EmployeeID = @empId AND AttendanceDate = @aDate AND ReviewStatus = 'Pending'`);
+
+  if (dupCheck.recordset.length > 0) {
+    return res.status(409).json({ success: false, message: "A pending review request already exists for this date" });
+  }
+
+  const result = await pool.request()
+    .input("empId",          sql.Int,          employeeId)
+    .input("aDate",          sql.Date,         attendanceDate)
+    .input("currentStatus",  sql.VarChar(20),  currentStatus)
+    .input("reqStatus",      sql.VarChar(20),  requestedStatus)
+    .input("reason",         sql.VarChar(500), reason.trim())
+    .query(`
+      INSERT INTO AttendanceReviews (EmployeeID, AttendanceDate, CurrentStatus, RequestedStatus, Reason)
+      OUTPUT INSERTED.ReviewID, INSERTED.EmployeeID, INSERTED.AttendanceDate,
+             INSERTED.CurrentStatus, INSERTED.RequestedStatus, INSERTED.Reason,
+             INSERTED.ReviewStatus, INSERTED.CreatedAt
+      VALUES (@empId, @aDate, @currentStatus, @reqStatus, @reason)
+    `);
+
+  sendSuccess(res, result.recordset[0], "Attendance review request submitted", 201);
+}));
+
+// ── GET /api/attendance/review-requests ────────────────────────────────────────
+// Employee: their own; HR/Admin: all
+router.get("/review-requests", auth, catchAsync(async (req, res) => {
+  const pool = await getPool();
+  const request = pool.request();
+  let where = "WHERE 1=1";
+
+  if (req.user.role === "Employee") {
+    if (!req.user.employeeId) {
+      return res.status(403).json({ success: false, message: "Employee profile not linked" });
+    }
+    request.input("empId", sql.Int, req.user.employeeId);
+    where += " AND ar.EmployeeID = @empId";
+  } else if (req.query.employeeId) {
+    request.input("empId", sql.Int, parseInt(req.query.employeeId, 10));
+    where += " AND ar.EmployeeID = @empId";
+  }
+
+  if (req.query.status) {
+    request.input("status", sql.VarChar(20), req.query.status);
+    where += " AND ar.ReviewStatus = @status";
+  }
+
+  const result = await request.query(`
+    SELECT ar.ReviewID, ar.EmployeeID, e.FullName,
+           ar.AttendanceDate, ar.CurrentStatus, ar.RequestedStatus,
+           ar.Reason, ar.ReviewStatus, ar.ReviewedBy, ar.ReviewedAt, ar.CreatedAt
+    FROM AttendanceReviews ar
+    INNER JOIN Employees e ON e.EmployeeID = ar.EmployeeID
+    ${where}
+    ORDER BY ar.CreatedAt DESC
+  `);
+
+  sendSuccess(res, result.recordset, "Attendance review requests fetched");
+}));
+

@@ -7,8 +7,8 @@ const { getAccountsSchema, getAccountByIdSchema, updateBalanceSchema } = require
 
 const router = express.Router();
 
-router.get("/", authorize(ROLES.ADMIN, ROLES.FINANCE), validate(getAccountsSchema), controller.listAccounts);
-router.get("/:id", authorize(ROLES.ADMIN, ROLES.FINANCE), validate(getAccountByIdSchema), controller.getAccount);
+router.get("/", authorize(ROLES.ADMIN, ROLES.HR, ROLES.FINANCE), validate(getAccountsSchema), controller.listAccounts);
+router.get("/:id", authorize(ROLES.ADMIN, ROLES.HR, ROLES.FINANCE), validate(getAccountByIdSchema), controller.getAccount);
 router.put("/:id/balance", authorize(ROLES.ADMIN, ROLES.FINANCE), validate(updateBalanceSchema), controller.updateBalance);
 
 module.exports = router;

@@ -88,37 +88,56 @@ const findDesignationForAssignment = async (
 };
 
 const create = async (payload, transaction = null) => {
+  // OUTPUT all needed columns directly — avoids a second query inside the
+  // open transaction which causes SQL Server to deadlock on its own row lock.
   const result = await query({
     text: `
       INSERT INTO Employees (
         FullName, CNIC, DesignationID, ContactNumber,
         EmploymentStatus, JoinDate, IsDeleted
       )
-      OUTPUT INSERTED.EmployeeID
+      OUTPUT
+        INSERTED.EmployeeID,
+        INSERTED.FullName,
+        INSERTED.CNIC,
+        INSERTED.DesignationID,
+        INSERTED.ContactNumber,
+        INSERTED.EmploymentStatus,
+        INSERTED.JoinDate,
+        INSERTED.IsDeleted,
+        INSERTED.CreatedAt,
+        INSERTED.UpdatedAt
       VALUES (
         @fullName, @cnic, @designationId, @contactNumber,
         @employmentStatus, @joinDate, 0
       )
     `,
     inputs: [
-      { name: "fullName", type: sql.VarChar(100), value: payload.fullName },
-      { name: "cnic", type: sql.VarChar(25), value: payload.cnic },
-      { name: "designationId", type: sql.Int, value: payload.designationId },
-      {
-        name: "contactNumber",
-        type: sql.VarChar(20),
-        value: payload.contactNumber,
-      },
-      {
-        name: "employmentStatus",
-        type: sql.VarChar(20),
-        value: payload.employmentStatus,
-      },
-      { name: "joinDate", type: sql.Date, value: payload.joinDate },
+      { name: "fullName",         type: sql.VarChar(100), value: payload.fullName },
+      { name: "cnic",             type: sql.VarChar(25),  value: payload.cnic },
+      { name: "designationId",    type: sql.Int,          value: payload.designationId },
+      { name: "contactNumber",    type: sql.VarChar(20),  value: payload.contactNumber },
+      { name: "employmentStatus", type: sql.VarChar(20),  value: payload.employmentStatus },
+      { name: "joinDate",         type: sql.Date,         value: payload.joinDate },
     ],
     transaction,
   });
-  return findById(result.recordset[0].EmployeeID);
+
+  const row = result.recordset[0];
+  // Return a shape compatible with the rest of the service
+  // Full projection (with joins) happens after the transaction commits via findById
+  return {
+    EmployeeID:       row.EmployeeID,
+    FullName:         row.FullName,
+    CNIC:             row.CNIC,
+    DesignationID:    row.DesignationID,
+    ContactNumber:    row.ContactNumber,
+    EmploymentStatus: row.EmploymentStatus,
+    JoinDate:         row.JoinDate,
+    IsDeleted:        row.IsDeleted,
+    CreatedAt:        row.CreatedAt,
+    UpdatedAt:        row.UpdatedAt,
+  };
 };
 
 const update = async (employeeId, payload, transaction = null) => {
@@ -264,11 +283,55 @@ const listHistory = async (employeeId) => {
   return result.recordset;
 };
 
+const createDesignation = async ({ designationTitle, departmentId, basicSalary = 0 }, transaction = null) => {
+  const result = await query({
+    text: `
+      INSERT INTO Designations (DesignationTitle, DepartmentID, BasicSalary)
+      OUTPUT INSERTED.DesignationID, INSERTED.DesignationTitle, INSERTED.DepartmentID
+      VALUES (@designationTitle, @departmentId, @basicSalary)
+    `,
+    inputs: [
+      { name: "designationTitle", type: sql.VarChar(100), value: designationTitle },
+      { name: "departmentId",     type: sql.Int,          value: departmentId },
+      { name: "basicSalary",      type: sql.Decimal(10,2),value: basicSalary },
+    ],
+    transaction,
+  });
+  return result.recordset[0];
+};
+
+const createUser = async ({ employeeId, username, passwordHash, userRole = "Employee" }, transaction = null) => {
+  const result = await query({
+    text: `
+      INSERT INTO Users (EmployeeID, Username, PasswordHash, UserRole, IsActive)
+      OUTPUT INSERTED.UserID, INSERTED.Username, INSERTED.UserRole
+      VALUES (@employeeId, @username, @passwordHash, @userRole, 1)
+    `,
+    inputs: [
+      { name: "employeeId",   type: sql.Int,         value: employeeId },
+      { name: "username",     type: sql.VarChar(50),  value: username },
+      { name: "passwordHash", type: sql.VarChar(255), value: passwordHash },
+      { name: "userRole",     type: sql.VarChar(20),  value: userRole },
+    ],
+    transaction,
+  });
+  return result.recordset[0];
+};
+
+const findUserByEmployeeId = async (employeeId) => {
+  const result = await query({
+    text: `SELECT UserID, Username, UserRole FROM Users WHERE EmployeeID = @employeeId`,
+    inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+  });
+  return result.recordset[0] || null;
+};
+
 module.exports = {
   list,
   findById,
   findByCnic,
   findDesignationForAssignment,
+  createDesignation,
   create,
   update,
   setStatus,
@@ -276,4 +339,6 @@ module.exports = {
   pendingDependencyCounts,
   insertHistory,
   listHistory,
+  createUser,
+  findUserByEmployeeId,
 };

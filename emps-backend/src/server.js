@@ -6,7 +6,8 @@ const startServer = async () => {
   try {
     await getPool();
     const server = app.listen(env.port, () => {
-      console.log(`EMPS API listening on port ${env.port}`);
+      console.log(`\n🚀  EMPS API listening on port ${env.port}`);
+      console.log(`   Health: http://localhost:${env.port}/api/health\n`);
     });
 
     const shutdown = async () => {

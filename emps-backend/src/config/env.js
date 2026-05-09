@@ -7,10 +7,10 @@ const env = {
   nodeEnv: process.env.NODE_ENV || "development",
   port: Number(process.env.PORT || 3000),
   db: {
-    server: process.env.DB_SERVER || "localhost",
+  server: process.env.DB_SERVER || "AFRAZTALAT\\SQLEXPRESS",
     database: process.env.DB_NAME || "EMPS",
     user: process.env.DB_USER || "sa",
-    password: process.env.DB_PASSWORD || "",
+    password: process.env.DB_PASSWORD || "123456",
     port: Number(process.env.DB_PORT || 1433),
     options: {
       encrypt: process.env.DB_ENCRYPT === "true",

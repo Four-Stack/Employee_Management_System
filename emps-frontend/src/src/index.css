@@ -1,0 +1,58 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap");
+
+:root {
+  --ink-900: #1f2230;
+  --ink-700: #364261;
+  --paper: #f9f7f2;
+  --surface: #ffffff;
+  --surface-soft: #f4efe3;
+  --line: #d7d3c4;
+  --brand-500: #1f7a8c;
+  --brand-700: #124f5b;
+  --accent: #d96c3d;
+  --danger: #bd2f2f;
+  --success: #24774a;
+  --shadow: 0 10px 30px rgba(31, 34, 48, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: Helvetica, "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  background:
+    radial-gradient(circle at top left, rgba(217, 108, 61, 0.2), transparent 36%),
+    radial-gradient(circle at 90% 10%, rgba(31, 122, 140, 0.2), transparent 30%),
+    var(--paper);
+  color: var(--ink-900);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: bold;
+}
+
+.overlay-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  backdrop-filter: blur(4px);
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+a {
+  color: inherit;
+}

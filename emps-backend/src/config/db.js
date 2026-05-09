@@ -48,7 +48,6 @@ const closePool = async () => {
 const buildRequest = async (inputs = [], transaction = null) => {
   const source = transaction || (await getPool());
   const request = source.request();
-  // Set timeout directly on the request object for tedious
   if (request.setTimeout) {
     request.setTimeout(60000);
   }

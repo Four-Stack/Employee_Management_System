@@ -44,6 +44,7 @@ const getPeriodDeductions = async (employeeId, month, year) => {
       WHERE EmployeeID = @employeeId
         AND MONTH(DeductionDate) = @month
         AND YEAR(DeductionDate) = @year
+        AND DeductionStatus = 'Applied'
     `,
     inputs: [
       { name: "employeeId", type: sql.Int, value: employeeId },
@@ -66,7 +67,18 @@ const upsertPayrollRecord = async (
   },
   transaction = null
 ) => {
-  const result = await query({
+  const inputs = [
+    { name: "employeeId",      type: sql.Int,           value: employeeId },
+    { name: "month",           type: sql.Int,           value: month },
+    { name: "year",            type: sql.Int,           value: year },
+    { name: "basicSalary",     type: sql.Decimal(10,2), value: basicSalary },
+    { name: "overtimePay",     type: sql.Decimal(10,2), value: overtimePay },
+    { name: "totalDeductions", type: sql.Decimal(10,2), value: totalDeductions },
+    { name: "bankAccountId",   type: sql.Int,           value: bankAccountId },
+  ];
+
+  // MERGE without OUTPUT (OUTPUT inside MERGE throws in mssql transactions)
+  await query({
     text: `
       MERGE Payroll AS target
       USING (SELECT @employeeId AS EmployeeID, @month AS SalaryMonth, @year AS SalaryYear) source
@@ -74,33 +86,33 @@ const upsertPayrollRecord = async (
         AND target.SalaryMonth = source.SalaryMonth
         AND target.SalaryYear = source.SalaryYear
       WHEN MATCHED THEN
-        UPDATE SET BasicSalary = @basicSalary,
-                   OvertimePay = @overtimePay,
+        UPDATE SET BasicSalary     = @basicSalary,
+                   OvertimePay     = @overtimePay,
                    TotalDeductions = @totalDeductions,
-                   BankAccountID = @bankAccountId,
-                   UpdatedAt = SYSUTCDATETIME()
+                   BankAccountID   = @bankAccountId,
+                   UpdatedAt       = SYSUTCDATETIME()
       WHEN NOT MATCHED THEN
         INSERT (EmployeeID, SalaryMonth, SalaryYear, BasicSalary, OvertimePay, TotalDeductions, BankAccountID)
-        VALUES (@employeeId, @month, @year, @basicSalary, @overtimePay, @totalDeductions, @bankAccountId)
-      OUTPUT inserted.PayrollID, inserted.EmployeeID, inserted.SalaryMonth, inserted.SalaryYear,
-             inserted.BasicSalary, inserted.OvertimePay, inserted.TotalDeductions, inserted.NetSalary, inserted.BankAccountID;
+        VALUES (@employeeId, @month, @year, @basicSalary, @overtimePay, @totalDeductions, @bankAccountId);
+    `,
+    inputs,
+    transaction,
+  });
+
+  // Fetch the row we just upserted
+  const result = await query({
+    text: `
+      SELECT PayrollID, EmployeeID, SalaryMonth, SalaryYear,
+             BasicSalary, OvertimePay, TotalDeductions, NetSalary, BankAccountID
+      FROM Payroll
+      WHERE EmployeeID  = @employeeId
+        AND SalaryMonth = @month
+        AND SalaryYear  = @year
     `,
     inputs: [
       { name: "employeeId", type: sql.Int, value: employeeId },
-      { name: "month", type: sql.Int, value: month },
-      { name: "year", type: sql.Int, value: year },
-      { name: "basicSalary", type: sql.Decimal(10, 2), value: basicSalary },
-      { name: "overtimePay", type: sql.Decimal(10, 2), value: overtimePay },
-      {
-        name: "totalDeductions",
-        type: sql.Decimal(10, 2),
-        value: totalDeductions,
-      },
-      {
-        name: "bankAccountId",
-        type: sql.Int,
-        value: bankAccountId,
-      },
+      { name: "month",      type: sql.Int, value: month },
+      { name: "year",       type: sql.Int, value: year },
     ],
     transaction,
   });
@@ -125,12 +137,12 @@ const getPendingDeductions = async (month, year) => {
 };
 
 const deductFromBankAccount = async (bankAccountId, amount, transaction = null) => {
-  const result = await query({
+  // OUTPUT inside UPDATE throws in mssql transactions — use a follow-up SELECT instead
+  await query({
     text: `
       UPDATE CompanyBankAccounts
       SET Balance = Balance - @amount, UpdatedAt = SYSUTCDATETIME()
       WHERE BankAccountID = @bankAccountId AND Balance >= @amount
-      OUTPUT INSERTED.BankAccountID, INSERTED.Balance
     `,
     inputs: [
       { name: "bankAccountId", type: sql.Int, value: bankAccountId },
@@ -138,20 +150,45 @@ const deductFromBankAccount = async (bankAccountId, amount, transaction = null) 
     ],
     transaction,
   });
+
+  const result = await query({
+    text: `
+      SELECT BankAccountID, Balance
+      FROM CompanyBankAccounts
+      WHERE BankAccountID = @bankAccountId
+    `,
+    inputs: [
+      { name: "bankAccountId", type: sql.Int, value: bankAccountId },
+    ],
+    transaction,
+  });
   return result.recordset[0] || null;
 };
 
 const createFundRequest = async (requestedBy, amount, reason, transaction = null) => {
-  const result = await query({
+  // OUTPUT inside INSERT throws in mssql transactions — use a follow-up SELECT instead
+  await query({
     text: `
       INSERT INTO FundRequests (RequestedBy, Amount, Reason)
-      OUTPUT INSERTED.FundRequestID, INSERTED.RequestedBy, INSERTED.Amount, INSERTED.Reason, INSERTED.Status
       VALUES (@requestedBy, @amount, @reason)
     `,
     inputs: [
       { name: "requestedBy", type: sql.Int, value: requestedBy },
       { name: "amount", type: sql.Decimal(12, 2), value: amount },
       { name: "reason", type: sql.VarChar(500), value: reason },
+    ],
+    transaction,
+  });
+
+  const result = await query({
+    text: `
+      SELECT TOP 1 FundRequestID, RequestedBy, Amount, Reason, Status
+      FROM FundRequests
+      WHERE RequestedBy = @requestedBy
+      ORDER BY FundRequestID DESC
+    `,
+    inputs: [
+      { name: "requestedBy", type: sql.Int, value: requestedBy },
     ],
     transaction,
   });
@@ -175,31 +212,45 @@ const findPayrollRun = async (month, year) => {
 };
 
 const upsertPayrollRun = async (month, year, status, transaction = null) => {
-  const result = await query({
+  const inputs = [
+    { name: "month",  type: sql.Int,         value: month },
+    { name: "year",   type: sql.Int,         value: year },
+    { name: "status", type: sql.VarChar(20), value: status },
+  ];
+
+  await query({
     text: `
       MERGE PayrollRuns AS target
       USING (SELECT @month AS SalaryMonth, @year AS SalaryYear) source
       ON target.SalaryMonth = source.SalaryMonth
         AND target.SalaryYear = source.SalaryYear
       WHEN MATCHED THEN
-        UPDATE SET RunStatus = @status,
-                   LockedAt = CASE WHEN @status = 'Processed' THEN SYSUTCDATETIME() ELSE target.LockedAt END,
-                   ArchivedAt = CASE WHEN @status = 'Archived' THEN SYSUTCDATETIME() ELSE target.ArchivedAt END,
-                   UpdatedAt = SYSUTCDATETIME()
+        UPDATE SET RunStatus  = @status,
+                   LockedAt   = CASE WHEN @status = 'Processed' THEN SYSUTCDATETIME() ELSE target.LockedAt END,
+                   ArchivedAt = CASE WHEN @status = 'Archived'  THEN SYSUTCDATETIME() ELSE target.ArchivedAt END,
+                   UpdatedAt  = SYSUTCDATETIME()
       WHEN NOT MATCHED THEN
         INSERT (SalaryMonth, SalaryYear, RunStatus, LockedAt, ArchivedAt)
         VALUES (
           @month, @year, @status,
           CASE WHEN @status = 'Processed' THEN SYSUTCDATETIME() ELSE NULL END,
-          CASE WHEN @status = 'Archived' THEN SYSUTCDATETIME() ELSE NULL END
-        )
-      OUTPUT inserted.PayrollRunID, inserted.SalaryMonth, inserted.SalaryYear,
-             inserted.RunStatus, inserted.LockedAt, inserted.ArchivedAt;
+          CASE WHEN @status = 'Archived'  THEN SYSUTCDATETIME() ELSE NULL END
+        );
+    `,
+    inputs,
+    transaction,
+  });
+
+  const result = await query({
+    text: `
+      SELECT PayrollRunID, SalaryMonth, SalaryYear, RunStatus, LockedAt, ArchivedAt
+      FROM PayrollRuns
+      WHERE SalaryMonth = @month
+        AND SalaryYear  = @year
     `,
     inputs: [
       { name: "month", type: sql.Int, value: month },
-      { name: "year", type: sql.Int, value: year },
-      { name: "status", type: sql.VarChar(20), value: status },
+      { name: "year",  type: sql.Int, value: year },
     ],
     transaction,
   });
@@ -215,38 +266,53 @@ const upsertPayslip = async (
     .update(`${employeeId}:${month}:${year}:${netSalary}`)
     .digest("hex");
 
-  const result = await query({
+  const filePath = `/payslips/${year}-${String(month).padStart(2, "0")}/${employeeId}.pdf`;
+
+  const inputs = [
+    { name: "employeeId",   type: sql.Int,          value: employeeId },
+    { name: "month",        type: sql.Int,          value: month },
+    { name: "year",         type: sql.Int,          value: year },
+    { name: "payrollId",    type: sql.Int,          value: payrollId },
+    { name: "sourceHash",   type: sql.VarChar(128), value: sourceHash },
+    { name: "filePath",     type: sql.VarChar(255), value: filePath },
+    { name: "generatedBy",  type: sql.VarChar(100), value: generatedBy },
+  ];
+
+  await query({
     text: `
       MERGE Payslips AS target
       USING (SELECT @employeeId AS EmployeeID, @month AS SalaryMonth, @year AS SalaryYear) source
       ON target.EmployeeID = source.EmployeeID
         AND target.SalaryMonth = source.SalaryMonth
-        AND target.SalaryYear = source.SalaryYear
+        AND target.SalaryYear  = source.SalaryYear
       WHEN MATCHED THEN
-        UPDATE SET PayrollID = @payrollId,
-                   SourceHash = @sourceHash,
-                   FilePath = @filePath,
-                   GeneratedBy = @generatedBy,
-                   GeneratedAt = SYSUTCDATETIME(),
-                   UpdatedAt = SYSUTCDATETIME()
+        UPDATE SET PayrollID    = @payrollId,
+                   SourceHash   = @sourceHash,
+                   FilePath     = @filePath,
+                   GeneratedBy  = @generatedBy,
+                   GeneratedAt  = SYSUTCDATETIME(),
+                   UpdatedAt    = SYSUTCDATETIME()
       WHEN NOT MATCHED THEN
         INSERT (EmployeeID, SalaryMonth, SalaryYear, PayrollID, SourceHash, FilePath, GeneratedBy, GeneratedAt)
-        VALUES (@employeeId, @month, @year, @payrollId, @sourceHash, @filePath, @generatedBy, SYSUTCDATETIME())
-      OUTPUT inserted.PayslipID, inserted.EmployeeID, inserted.SalaryMonth, inserted.SalaryYear,
-             inserted.PayrollID, inserted.SourceHash, inserted.FilePath, inserted.GeneratedAt;
+        VALUES (@employeeId, @month, @year, @payrollId, @sourceHash, @filePath, @generatedBy, SYSUTCDATETIME());
+    `,
+    inputs,
+    transaction,
+  });
+
+  const result = await query({
+    text: `
+      SELECT PayslipID, EmployeeID, SalaryMonth, SalaryYear,
+             PayrollID, SourceHash, FilePath, GeneratedAt
+      FROM Payslips
+      WHERE EmployeeID  = @employeeId
+        AND SalaryMonth = @month
+        AND SalaryYear  = @year
     `,
     inputs: [
       { name: "employeeId", type: sql.Int, value: employeeId },
-      { name: "month", type: sql.Int, value: month },
-      { name: "year", type: sql.Int, value: year },
-      { name: "payrollId", type: sql.Int, value: payrollId },
-      { name: "sourceHash", type: sql.VarChar(128), value: sourceHash },
-      {
-        name: "filePath",
-        type: sql.VarChar(255),
-        value: `/payslips/${year}-${String(month).padStart(2, "0")}/${employeeId}.pdf`,
-      },
-      { name: "generatedBy", type: sql.VarChar(100), value: generatedBy },
+      { name: "month",      type: sql.Int, value: month },
+      { name: "year",       type: sql.Int, value: year },
     ],
     transaction,
   });

@@ -26,4 +26,11 @@ router.get(
   controller.balance
 );
 
+
+router.get(
+  '/',
+  authorize(ROLES.ADMIN, ROLES.HR, ROLES.FINANCE),
+  controller.list
+);
+
 module.exports = router;

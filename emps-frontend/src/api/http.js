@@ -12,23 +12,17 @@ export class ApiClientError extends Error {
 
 const asQueryString = (query = {}) => {
   const params = new URLSearchParams();
-
   Object.entries(query).forEach(([key, value]) => {
-    if (value === undefined || value === null || value === "") {
-      return;
-    }
+    if (value === undefined || value === null || value === "") return;
     if (typeof value === "boolean") {
-      if (!value) {
-        return;
-      }
+      if (!value) return;
       params.set(key, "true");
       return;
     }
     params.set(key, String(value));
   });
-
-  const queryString = params.toString();
-  return queryString ? `?${queryString}` : "";
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
 };
 
 export const createApiClient = (authBridge) => {
@@ -57,10 +51,7 @@ export const createApiClient = (authBridge) => {
 
     const accessToken =
       customAccessToken || (skipAuth ? null : authBridge.getAccessToken());
-
-    if (accessToken) {
-      headers.Authorization = `Bearer ${accessToken}`;
-    }
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
     const response = await fetch(`${baseUrl}${path}${asQueryString(query)}`, {
       method,
@@ -69,17 +60,11 @@ export const createApiClient = (authBridge) => {
     });
 
     let payload = null;
-    try {
-      payload = await response.json();
-    } catch (_error) {
-      payload = null;
-    }
+    try { payload = await response.json(); } catch (_) { payload = null; }
 
     if (response.status === 401 && !skipAuth && retry) {
       const refreshedToken = await authBridge.refreshTokens();
-      if (refreshedToken) {
-        return rawRequest(path, options, false);
-      }
+      if (refreshedToken) return rawRequest(path, options, false);
     }
 
     if (!response.ok || !payload?.success) {
@@ -98,101 +83,109 @@ export const createApiClient = (authBridge) => {
   return {
     request,
 
+    // ── Auth ────────────────────────────────────────────────────────────────
     login: (credentials) =>
-      request("/auth/login", {
-        method: "POST",
-        body: credentials,
-        skipAuth: true,
-      }),
-
+      request("/auth/login", { method: "POST", body: credentials, skipAuth: true }),
     logout: (refreshToken) =>
-      request("/auth/logout", {
-        method: "POST",
-        body: { refreshToken },
-        skipAuth: true,
-      }),
-
+      request("/auth/logout", { method: "POST", body: { refreshToken }, skipAuth: true }),
     refresh: (refreshToken) =>
-      request("/auth/refresh", {
-        method: "POST",
-        body: { refreshToken },
-        skipAuth: true,
-      }),
+      request("/auth/refresh", { method: "POST", body: { refreshToken }, skipAuth: true }),
+    me: () => request("/auth/me"),
 
-    listEmployees: (query) => request("/employees", { query }),
+    // ── Dashboard ────────────────────────────────────────────────────────────
+    getDashboard: () => request("/dashboard"),
+
+    // ── Employees ────────────────────────────────────────────────────────────
+    listEmployees: ({ includeDeleted = false } = {}) =>
+      request("/employees", { query: { includeDeleted: includeDeleted ? "true" : "false" } }),
     createEmployee: (body) => request("/employees", { method: "POST", body }),
     updateEmployeeStatus: (id, body) =>
       request(`/employees/${id}/status`, { method: "PUT", body }),
     deleteEmployee: (id) => request(`/employees/${id}`, { method: "DELETE" }),
     getEmployeeHistory: (id) => request(`/employees/${id}/history`),
 
+    // ── Departments ──────────────────────────────────────────────────────────
     listDepartments: () => request("/departments"),
-    createDepartment: (body) =>
-      request("/departments", { method: "POST", body }),
-    updateDepartment: (id, body) =>
-      request(`/departments/${id}`, { method: "PUT", body }),
+    createDepartment: (body) => request("/departments", { method: "POST", body }),
+    updateDepartment: (id, body) => request(`/departments/${id}`, { method: "PUT", body }),
 
+    // ── Designations ─────────────────────────────────────────────────────────
     listDesignations: () => request("/designations"),
-    createDesignation: (body) =>
-      request("/designations", { method: "POST", body }),
-    updateDesignation: (id, body) =>
-      request(`/designations/${id}`, { method: "PUT", body }),
-    deleteDesignation: (id) =>
-      request(`/designations/${id}`, { method: "DELETE" }),
+    createDesignation: (body) => request("/designations", { method: "POST", body }),
+    updateDesignation: (id, body) => request(`/designations/${id}`, { method: "PUT", body }),
+    deleteDesignation: (id) => request(`/designations/${id}`, { method: "DELETE" }),
 
-    markAttendance: (body) =>
-      request("/attendance/mark", { method: "POST", body }),
-    attendanceHistory: (query) => request("/attendance/history", { query }),
-    attendanceMonthlySummary: (query) =>
-      request("/attendance/monthly-summary", { query }),
-    attendanceWorkingDays: (query) =>
-      request("/attendance/working-days", { query }),
+    // ── Attendance ───────────────────────────────────────────────────────────
+    markAttendance: ({ date, overwrite = true, entries }) =>
+      request("/attendance/mark", { method: "POST", body: { date, overwrite, entries } }),
+    attendanceHistory: ({ employeeId, from, to } = {}) =>
+      request("/attendance/history", { query: { employeeId, from, to } }),
+    attendanceMonthlySummary: ({ month, year, employeeId } = {}) =>
+      request("/attendance/summary", { query: { month, year, employeeId } }),
+    attendanceWorkingDays: ({ month, year, employeeId } = {}) =>
+      request("/attendance/working-days", { query: { month, year, employeeId } }),
+    submitAttendanceReview: (body) =>
+      request("/attendance/review-request", { method: "POST", body }),
+    listAttendanceReviews: (query) =>
+      request("/attendance/review-requests", { query }),
 
+    // ── Leave Types ──────────────────────────────────────────────────────────
     listLeaveTypes: () => request("/leave-types"),
     createLeaveType: (body) => request("/leave-types", { method: "POST", body }),
-    updateLeaveType: (id, body) =>
-      request(`/leave-types/${id}`, { method: "PUT", body }),
+    updateLeaveType: (id, body) => request(`/leave-types/${id}`, { method: "PUT", body }),
 
+    // ── Leaves ───────────────────────────────────────────────────────────────
+    listLeaves: (query) => request("/leaves", { query }),
     requestLeave: (body) => request("/leaves/request", { method: "POST", body }),
-    leaveDecision: (id, body) =>
-      request(`/leaves/${id}/decision`, { method: "PUT", body }),
+    leaveDecision: (id, body) => request(`/leaves/${id}/decision`, { method: "PUT", body }),
     leaveBalance: (query) => request("/leaves/balance", { query }),
 
+    // ── Overtime ─────────────────────────────────────────────────────────────
     listOvertimeRates: () => request("/overtime/rates"),
-    upsertOvertimeRate: (body) =>
-      request("/overtime/rates", { method: "POST", body }),
-    createOvertimeRecord: (body) =>
-      request("/overtime/records", { method: "POST", body }),
+    upsertOvertimeRate: (body) => request("/overtime/rates", { method: "POST", body }),
+    createOvertimeRecord: (body) => request("/overtime/records", { method: "POST", body }),
     overtimeSummary: (query) => request("/overtime/summary", { query }),
 
-    listDeductionTypes: (query) => request("/deduction-types", { query }),
+    // ── Deduction Types ──────────────────────────────────────────────────────
+    // FIX: was pointing to /deduction-types — backend serves this at /deductions/types
+    listDeductionTypes: ({ includeInactive = false } = {}) =>
+      request("/deductions/types", { query: { includeInactive: includeInactive ? "true" : "false" } }),
     createDeductionType: (body) =>
       request("/deduction-types", { method: "POST", body }),
 
-    createDeduction: (body) => request("/deductions", { method: "POST", body }),
-    runLatePenalty: (body) =>
-      request("/deductions/late-penalty/run", { method: "POST", body }),
-    deductionReport: (query) => request("/deductions/report", { query }),
+    // ── Deductions ───────────────────────────────────────────────────────────
+    // FIX: listDeductions was missing entirely from the second http.js
+    listDeductions: ({ month, year, employeeId } = {}) =>
+      request("/deductions", { query: { month, year, employeeId } }),
+    createDeduction: (body) =>
+      request("/deductions", { method: "POST", body }),
+    // FIX: acceptDeduction was missing entirely from the second http.js
+    acceptDeduction: (id) =>
+      request(`/deductions/${id}/accept`, { method: "PATCH" }),
     waiveDeduction: (id) =>
       request(`/deductions/${id}/waive`, { method: "PATCH" }),
+    // FIX: was pointing to /deductions/late-penalty/run — backend expects /deductions/run-late-penalty
+    runLatePenalty: (body) =>
+      request("/deductions/run-late-penalty", { method: "POST", body }),
+    deductionReport: ({ month, year, employeeId } = {}) =>
+      request("/deductions/report", { query: { month, year, employeeId } }),
 
-    payrollCalculate: (body) =>
-      request("/payroll/calculate", { method: "POST", body }),
+    // ── Payroll ──────────────────────────────────────────────────────────────
+    payrollCalculate: (body) => request("/payroll/calculate", { method: "POST", body }),
     payrollProcess: (body) => request("/payroll/process", { method: "POST", body }),
     payrollHistory: (query) => request("/payroll/history", { query }),
     payrollPayslip: ({ employeeId, year, month }) =>
       request(`/payroll/payslip/${employeeId}/${year}/${month}`),
 
+    // ── Bank Accounts ────────────────────────────────────────────────────────
     listBankAccounts: (query) => request("/bank-accounts", { query }),
     updateBankAccountBalance: (id, body) =>
       request(`/bank-accounts/${id}/balance`, { method: "PUT", body }),
 
-    createFundRequest: (body) =>
-      request("/fund-requests", { method: "POST", body }),
+    // ── Fund Requests ────────────────────────────────────────────────────────
+    createFundRequest: (body) => request("/fund-requests", { method: "POST", body }),
     listFundRequests: (query) => request("/fund-requests", { query }),
-    approveFundRequest: (id) =>
-      request(`/fund-requests/${id}/approve`, { method: "PUT" }),
-    rejectFundRequest: (id) =>
-      request(`/fund-requests/${id}/reject`, { method: "PUT" }),
+    approveFundRequest: (id) => request(`/fund-requests/${id}/approve`, { method: "PUT" }),
+    rejectFundRequest: (id) => request(`/fund-requests/${id}/reject`, { method: "PUT" }),
   };
 };

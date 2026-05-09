@@ -1,5 +1,6 @@
 const ApiError = require("../../utils/apiError");
 const { withTransaction } = require("../../config/db");
+const { hashPassword } = require("../../utils/password");
 const repository = require("./employees.repository");
 
 const list = async (queryParams) =>
@@ -12,16 +13,16 @@ const list = async (queryParams) =>
 const resolveDesignationAssignment = async ({
   designation,
   departmentId = null,
-}) => {
-  const resolved = await repository.findDesignationForAssignment({
-    designation,
-    departmentId,
-  });
+}, transaction = null) => {
+  const resolved = await repository.findDesignationForAssignment(
+    { designation, departmentId },
+    transaction
+  );
   if (!resolved) {
     throw new ApiError(
       400,
-      "Designation does not exist for the provided department",
-      "DESIGNATION_DEPARTMENT_MISMATCH"
+      `Designation "${designation}" does not exist for the selected department. Add it in Master Data first.`,
+      "DESIGNATION_NOT_FOUND"
     );
   }
   return resolved;
@@ -33,22 +34,49 @@ const create = async (payload, actor) => {
     throw new ApiError(409, "Employee CNIC already exists", "EMPLOYEE_EXISTS");
   }
 
-  const designation = await resolveDesignationAssignment({
-    designation: payload.designation,
-    departmentId: payload.departmentId,
+  const createdEmployee = await withTransaction(async (transaction) => {
+    const designation = await resolveDesignationAssignment({
+      designation: payload.designation,
+      departmentId: payload.departmentId,
+    }, transaction);
+
+    // create() now returns inserted row directly (no findById inside transaction)
+    // which previously caused a deadlock on SQL Server row locks
+    const employee = await repository.create(
+      { ...payload, designationId: designation.DesignationID },
+      transaction
+    );
+
+    await repository.insertHistory(
+      employee.EmployeeID,
+      designation.DesignationTitle,
+      designation.DesignationTitle,
+      actor.username || "System",
+      transaction
+    );
+
+    // Auto-create login: username = firstname.lastname.id, password = CNIC
+    const baseUsername = (payload.fullName || "employee")
+      .toLowerCase()
+      .replace(/\s+/g, ".")
+      .replace(/[^a-z0-9.]/g, "")
+      .slice(0, 40);
+
+    const username = `${baseUsername}.${employee.EmployeeID}`;
+    const passwordHash = await hashPassword(payload.cnic);
+
+    await repository.createUser(
+      { employeeId: employee.EmployeeID, username, passwordHash, userRole: "Employee" },
+      transaction
+    );
+
+    return { employeeId: employee.EmployeeID, generatedUsername: username };
   });
 
-  const employee = await repository.create({
-    ...payload,
-    designationId: designation.DesignationID,
-  });
-  await repository.insertHistory(
-    employee.EmployeeID,
-    designation.DesignationTitle,
-    designation.DesignationTitle,
-    actor.username || "System"
-  );
-  return employee;
+  // Fetch full projection (with joins) AFTER transaction is committed —
+  // avoids the row-lock deadlock that caused the 60s timeout
+  const fullEmployee = await repository.findById(createdEmployee.employeeId);
+  return { ...fullEmployee, generatedUsername: createdEmployee.generatedUsername };
 };
 
 const update = async (employeeId, payload, actor) => {

@@ -21,12 +21,26 @@ const RESOLVED_API_URL = VITE_API_URL || LEGACY_API_URL || DEFAULT_API_URL;
 
 const AuthContext = createContext(null);
 
+// ── Token helpers (from files3) ───────────────────────────────────────────────
+function decodeToken(token) {
+  try {
+    const payload = token.split(".")[1];
+    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return null;
+  }
+}
+
+function isTokenExpired(decoded) {
+  if (!decoded?.exp) return true;
+  return decoded.exp * 1000 < Date.now();
+}
+
+// ── Session persistence ───────────────────────────────────────────────────────
 const readStoredSession = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed?.accessToken || !parsed?.refreshToken || !parsed?.user) {
       return null;
@@ -78,6 +92,13 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const stored = readStoredSession();
     if (stored) {
+      // Validate access token expiry on restore (from files3)
+      const decoded = stored.accessToken ? decodeToken(stored.accessToken) : null;
+      if (decoded && isTokenExpired(decoded)) {
+        // Token expired — clear and let user re-login
+        clearSession();
+        return;
+      }
       accessTokenRef.current = stored.accessToken;
       refreshTokenRef.current = stored.refreshToken;
       setSession({
@@ -90,7 +111,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     setSession((prev) => ({ ...prev, ready: true }));
-  }, []);
+  }, [clearSession]);
 
   const refreshTokens = useCallback(async () => {
     if (!refreshTokenRef.current) {
@@ -170,12 +191,8 @@ export const AuthProvider = ({ children }) => {
 
   const hasAnyRole = useCallback(
     (roles = []) => {
-      if (!session.user) {
-        return false;
-      }
-      if (roles.length === 0) {
-        return true;
-      }
+      if (!session.user) return false;
+      if (roles.length === 0) return true;
       return roles.includes(session.user.role);
     },
     [session.user]

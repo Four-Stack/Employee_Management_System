@@ -20,8 +20,17 @@ const balance = catchAsync(async (req, res) => {
   sendSuccess(res, data, "Leave balance fetched");
 });
 
+const list = catchAsync(async (req, res) => {
+  const data = await service.list({
+    employeeId: req.query.employeeId ? Number(req.query.employeeId) : null,
+    status:     req.query.status || null,
+  });
+  sendSuccess(res, data, "Leaves fetched");
+});
+
 module.exports = {
   requestLeave,
   decideLeave,
   balance,
+  list,
 };

@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { toReadableError } from "../utils/format";
 
 const LoginPage = () => {
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -12,13 +12,17 @@ const LoginPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Redirect once auth state is confirmed — role-aware
   useEffect(() => {
-    if (isAuthenticated) {
-      navigate("/", { replace: true });
+    if (isAuthenticated && user) {
+      const isEmployee = user.role === "employee" || user.role === "EMPLOYEE";
+      // If the router sent them here from a protected page, respect that.
+      // Otherwise send employees → /portal, everyone else → /
+      const intended = location.state?.from?.pathname;
+      const destination = intended || (isEmployee ? "/portal" : "/");
+      navigate(destination, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
-
-  const from = location.state?.from?.pathname || "/";
+  }, [isAuthenticated, user, navigate, location]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -27,7 +31,7 @@ const LoginPage = () => {
 
     try {
       await login(form);
-      navigate(from, { replace: true });
+      // redirect handled by the useEffect above once user + isAuthenticated update
     } catch (requestError) {
       setError(toReadableError(requestError));
     } finally {
