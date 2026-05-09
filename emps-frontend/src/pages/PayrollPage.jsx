@@ -136,6 +136,17 @@ const PayrollPage = () => {
   const [previewRows, setPreviewRows]       = useState([]);
   const [pendingCount, setPendingCount]     = useState(0);
 
+  // ── date / lock logic ─────────────────────────────────────────────────
+  const today       = new Date();
+  const todayDay    = today.getDate();        // 1–31
+  const canRunToday = todayDay >= 2;          // allowed on the 2nd or later
+
+  const [isPayrollProcessed, setIsPayrollProcessed] = useState(false);
+
+  // Advance one month forward
+  const nextPeriod = (m, y) =>
+    m === 12 ? { month: 1, year: y + 1 } : { month: m + 1, year: y };
+
   const [processForm, setProcessForm] = useState({ month: period.month, year: period.year, bankAccountId: "" });
   const [historyFilter, setHistoryFilter] = useState({ month: period.month, year: period.year, employeeId: "" });
 
@@ -171,10 +182,26 @@ const PayrollPage = () => {
           setEmployees(emps || []);
           const bankList = banks || [];
           setBankAccounts(bankList);
+
+          // If history rows exist for the current period, payroll is already processed.
+          // Advance processForm to next month ONCE here so loadPreview never sees the
+          // processed month and never flips isPayrollProcessed back to false.
+          const alreadyProcessed = Array.isArray(history) && history.length > 0;
+          setIsPayrollProcessed(alreadyProcessed);
+
           if (bankList.length > 0) {
             setSelectedBank(bankList[0]);
-            setProcessForm(p => ({ ...p, bankAccountId: String(bankList[0].BankAccountID) }));
+            if (alreadyProcessed) {
+              const np = nextPeriod(period.month, period.year);
+              setProcessForm(_ => ({ month: np.month, year: np.year, bankAccountId: String(bankList[0].BankAccountID) }));
+            } else {
+              setProcessForm(p => ({ ...p, bankAccountId: String(bankList[0].BankAccountID) }));
+            }
+          } else if (alreadyProcessed) {
+            const np = nextPeriod(period.month, period.year);
+            setProcessForm(_ => ({ month: np.month, year: np.year, bankAccountId: "" }));
           }
+
           const pending = (Array.isArray(deductions) ? deductions : []).filter(d => d.DeductionStatus === "Pending");
           setPendingCount(pending.length);
         }
@@ -215,6 +242,8 @@ const PayrollPage = () => {
   const handleProcessClick = async () => {
     setError(""); setMessage("");
     if (!processForm.bankAccountId) { setError("Please select a bank account."); return; }
+    if (isPayrollProcessed) { setError(`Payroll for ${monthLabel(processForm.month, processForm.year)} is already processed.`); return; }
+    if (!canRunToday) { setError("Payroll can only be processed from the 2nd of each month onwards."); return; }
     try {
       const deductions = await api.listDeductions({ month: Number(processForm.month), year: Number(processForm.year) });
       const pending = (Array.isArray(deductions) ? deductions : []).filter(d => d.DeductionStatus === "Pending");
@@ -232,6 +261,10 @@ const PayrollPage = () => {
         bankAccountId: processForm.bankAccountId ? Number(processForm.bankAccountId) : undefined,
       });
       setMessage(`Payroll processed for ${result.recordsProcessed} employees.`);
+      // Mark as processed and advance to next month so the banner flips to green
+      setIsPayrollProcessed(true);
+      const np = nextPeriod(Number(processForm.month), Number(processForm.year));
+      setProcessForm(p => ({ ...p, month: np.month, year: np.year }));
       const history = await api.payrollHistory({ month: Number(historyFilter.month), year: Number(historyFilter.year) });
       setHistoryRows(history || []);
       if (bankAccounts.length > 0) {
@@ -448,7 +481,25 @@ const PayrollPage = () => {
           <span className="run-id-badge">Run ID: {runId}</span>
         </div>
 
-        {canProcess && (
+        {canProcess && isPayrollProcessed && (
+          <div className="banner banner-success">
+            <span className="banner-icon">✅</span>
+            <p>
+              <strong>Payroll for {monthLabel(period.month, period.year)} has already been processed.</strong>{" "}
+              The form has been moved to the next month.
+            </p>
+          </div>
+        )}
+        {canProcess && !isPayrollProcessed && !canRunToday && (
+          <div className="banner banner-warn">
+            <span className="banner-icon">🔒</span>
+            <p>
+              <strong>Payroll processing is locked until the 2nd of each month.</strong>{" "}
+              Today is the 1st — you may process payroll starting tomorrow.
+            </p>
+          </div>
+        )}
+        {canProcess && !isPayrollProcessed && canRunToday && (
           <div className="banner banner-warn">
             <span className="banner-icon">⚠️</span>
             <p>
@@ -559,14 +610,14 @@ const PayrollPage = () => {
           <div className="controls-row">
             <div className="form-field">
               <label className="form-label">Month</label>
-              <select className="pr-select" value={processForm.month} onChange={e => setProcessForm(p => ({ ...p, month: e.target.value }))}>
+              <select className="pr-select" value={processForm.month} onChange={e => { setProcessForm(p => ({ ...p, month: e.target.value })); setIsPayrollProcessed(false); }}>
                 {MONTH_NAMES.map((n, i) => <option key={i} value={i + 1}>{n}</option>)}
               </select>
             </div>
 
             <div className="form-field">
               <label className="form-label">Year</label>
-              <input className="pr-input" type="number" min="2000" value={processForm.year} onChange={e => setProcessForm(p => ({ ...p, year: e.target.value }))} />
+              <input className="pr-input" type="number" min="2000" value={processForm.year} onChange={e => { setProcessForm(p => ({ ...p, year: e.target.value })); setIsPayrollProcessed(false); }} />
             </div>
 
             <div className={`form-field form-field-grow`}>
@@ -585,8 +636,17 @@ const PayrollPage = () => {
               )}
             </div>
 
-            <button className="btn btn-primary" disabled={processing || !processForm.bankAccountId} onClick={handleProcessClick}>
-              🔐 {processing ? "Processing…" : "Process Payroll"}
+            <button
+              className="btn btn-primary"
+              disabled={processing || !processForm.bankAccountId || isPayrollProcessed || !canRunToday}
+              onClick={handleProcessClick}
+              title={
+                isPayrollProcessed ? "Already processed for this period" :
+                !canRunToday       ? "Available from the 2nd of each month" :
+                undefined
+              }
+            >
+              {isPayrollProcessed ? "🔒 Already Processed" : !canRunToday ? "🔒 Locked Until 2nd" : `🔐 ${processing ? "Processing…" : "Process Payroll"}`}
             </button>
           </div>
 

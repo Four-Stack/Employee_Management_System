@@ -24,7 +24,7 @@ const STATUS_COLORS = {
   Leave:   { active: '#6366f1', bg: '#e0e7ff', text: '#4f46e5' },
 };
 
-const TABS = ['Mark Attendance', 'Monthly Summary', 'View History', 'Working Days'];
+const TABS = ['Mark Attendance', 'View History', 'Working Days'];
 
 // PKR deducted per late mark (informational; actual deduction handled server-side via /run-late-penalty)
 const LATE_DEDUCTION_AMOUNT = 200;
@@ -486,67 +486,10 @@ const AttendancePage = () => {
         </div>
       )}
 
-      {/* ══════════════════════ TAB 1: Monthly Summary ══════════════════════ */}
-      {activeTab === 1 && (
-        <div style={S.card}>
-          <div style={S.filterRow}>
-            <label style={S.filterLabel}>Month
-              <input type="number" min="1" max="12" value={periodFilter.month}
-                onChange={e => setPeriodFilter(p => ({ ...p, month: e.target.value }))}
-                style={S.filterInput} />
-            </label>
-            <label style={S.filterLabel}>Year
-              <input type="number" min="2000" value={periodFilter.year}
-                onChange={e => setPeriodFilter(p => ({ ...p, year: e.target.value }))}
-                style={S.filterInput} />
-            </label>
-            <label style={S.filterLabel}>Employee
-              <select value={periodFilter.employeeId}
-                onChange={e => setPeriodFilter(p => ({ ...p, employeeId: e.target.value }))}
-                style={S.filterInput}>
-                <option value="">All</option>
-                {employees.map(e => <option key={e.EmployeeID} value={e.EmployeeID}>{e.FullName}</option>)}
-              </select>
-            </label>
-            <button style={S.filterBtn} onClick={fetchPeriodReports}>Load Reports</button>
-          </div>
-
-          <div style={S.tableWrap}>
-            <table style={S.table}>
-              <thead>
-                <tr>{['Employee', 'Status', 'Total Days'].map(h => <th key={h} style={S.th}>{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {summary.map((row, i) => (
-                  <tr key={`${row.EmployeeID}-${row.AttendanceStatus}-${i}`} style={i % 2 !== 0 ? S.rowAlt : {}}>
-                    <td style={S.td}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{ ...S.avatar, background: avatarColor(row.FullName) }}>{getInitials(row.FullName)}</div>
-                        <span style={S.empName}>{row.FullName}</span>
-                      </div>
-                    </td>
-                    <td style={S.td}>
-                      <span style={{
-                        ...S.chip,
-                        background: STATUS_COLORS[row.AttendanceStatus]?.bg  || '#f1f5f9',
-                        color:      STATUS_COLORS[row.AttendanceStatus]?.text || '#475569',
-                        border: 'none', fontWeight: 600, padding: '4px 12px',
-                      }}>{row.AttendanceStatus}</span>
-                    </td>
-                    <td style={{ ...S.td, fontWeight: 600 }}>{row.TotalCount}</td>
-                  </tr>
-                ))}
-                {summary.length === 0 && (
-                  <tr><td colSpan={3} style={{ ...S.td, textAlign: 'center', color: '#94a3b8' }}>No summary data. Click "Load Reports".</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+    
 
       {/* ══════════════════════ TAB 2: View History ══════════════════════ */}
-      {activeTab === 2 && (
+      {activeTab === 1 && (
         <div style={S.card}>
           <div style={S.filterRow}>
             <label style={S.filterLabel}>Employee
@@ -571,6 +514,29 @@ const AttendancePage = () => {
           </div>
 
           <div style={S.tableWrap}>
+            {/* Status count pills */}
+            {history.length > 0 && (() => {
+              const counts = {};
+              ATTENDANCE_STATUSES.forEach(s => { counts[s] = 0; });
+              history.forEach(r => { if (counts[r.AttendanceStatus] !== undefined) counts[r.AttendanceStatus]++; });
+              return (
+                <div style={{ display: 'flex', gap: 10, padding: '14px 20px', borderBottom: '1px solid #f1f5f9', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginRight: 4 }}>
+                    {history.length} records
+                  </span>
+                  {ATTENDANCE_STATUSES.map(s => (
+                    <span key={s} style={{
+                      display: 'inline-flex', alignItems: 'center', gap: 6,
+                      background: STATUS_COLORS[s].bg, color: STATUS_COLORS[s].text,
+                      borderRadius: 20, padding: '5px 14px', fontSize: 13, fontWeight: 700,
+                    }}>
+                      <span style={{ fontSize: 16, fontWeight: 800 }}>{counts[s]}</span>
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              );
+            })()}
             <table style={S.table}>
               <thead>
                 <tr>{['Employee', 'Date', 'Status', 'Late Time', 'Notes'].map(h => <th key={h} style={S.th}>{h}</th>)}</tr>
@@ -607,7 +573,7 @@ const AttendancePage = () => {
       )}
 
       {/* ══════════════════════ TAB 3: Working Days ══════════════════════ */}
-      {activeTab === 3 && (
+      {activeTab === 2 && (
         <div style={S.card}>
           <div style={S.filterRow}>
             <label style={S.filterLabel}>Month

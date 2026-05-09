@@ -475,18 +475,20 @@ const LeavesPage = () => {
           </div>
 
 
-          {/* Quick Apply */}
-          <div style={S.card}>
-            <div style={S.cardHeader}>
-              <div>
-                <h2 style={S.cardTitle}>Quick Apply Leave</h2>
-                <p style={S.cardSub}>Submit on behalf of an employee</p>
-              </div>
-            </div>
-            <form onSubmit={submitRequest} style={{ padding:"4px 20px 20px" }}>
+        </div>
+      </div>
 
-              {isAdmin && (
-                <div style={S.field}>
+      {/* ── Quick Apply: horizontal bar below the two columns ── */}
+      {isAdmin && (
+        <div style={{ ...S.card, marginTop:24 }}>
+          <div style={{ padding:"16px 24px 20px" }}>
+            <div style={{ marginBottom:16 }}>
+              <h2 style={{ ...S.cardTitle, margin:0 }}>Quick Apply Leave</h2>
+              <p style={{ ...S.cardSub, margin:"2px 0 0" }}>Submit on behalf of an employee</p>
+            </div>
+            <form onSubmit={submitRequest}>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr 1.2fr auto", gap:12, alignItems:"flex-end" }}>
+                <div>
                   <label style={S.label}>Employee</label>
                   <select style={S.input} value={form.employeeId} required
                     onChange={(e) => {
@@ -499,49 +501,44 @@ const LeavesPage = () => {
                     ))}
                   </select>
                 </div>
-              )}
-
-              <div style={S.field}>
-                <label style={S.label}>Leave Type</label>
-                <select style={S.input} value={form.leaveTypeId} required
-                  onChange={(e) => setForm((p) => ({ ...p, leaveTypeId: e.target.value }))}>
-                  <option value="">Select leave type</option>
-                  {leaveTypes.map((lt) => (
-                    <option key={lt.LeaveTypeID} value={lt.LeaveTypeID}>
-                      {lt.LeaveName} ({lt.MaxDays} days)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={S.dateRow}>
-                <div style={{ flex:1 }}>
+                <div>
+                  <label style={S.label}>Leave Type</label>
+                  <select style={S.input} value={form.leaveTypeId} required
+                    onChange={(e) => setForm((p) => ({ ...p, leaveTypeId: e.target.value }))}>
+                    <option value="">Select leave type</option>
+                    {leaveTypes.map((lt) => (
+                      <option key={lt.LeaveTypeID} value={lt.LeaveTypeID}>
+                        {lt.LeaveName} ({lt.MaxDays} days)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label style={S.label}>From Date</label>
                   <input style={S.input} type="date" value={form.startDate} required
                     onChange={(e) => setForm((p) => ({ ...p, startDate: e.target.value }))} />
                 </div>
-                <div style={{ flex:1 }}>
+                <div>
                   <label style={S.label}>To Date</label>
                   <input style={S.input} type="date" value={form.endDate} required
                     onChange={(e) => setForm((p) => ({ ...p, endDate: e.target.value }))} />
                 </div>
+                <div>
+                  <label style={S.label}>Reason <span style={{ color:"#bbb", fontWeight:400 }}>(optional)</span></label>
+                  <input style={S.input} type="text" placeholder="e.g. Medical appointment"
+                    value={form.reason}
+                    onChange={(e) => setForm((p) => ({ ...p, reason: e.target.value }))} />
+                </div>
+                <div>
+                  <button type="submit" style={{ ...S.submitBtn, width:"auto", padding:"9px 24px", marginTop:0, whiteSpace:"nowrap" }} disabled={submitting}>
+                    {submitting ? "Submitting…" : "Submit →"}
+                  </button>
+                </div>
               </div>
-
-              <div style={S.field}>
-                <label style={S.label}>Reason</label>
-                <textarea style={{ ...S.input, resize:"vertical", minHeight:72 }}
-                  value={form.reason} placeholder="Enter reason for leave…"
-                  onChange={(e) => setForm((p) => ({ ...p, reason: e.target.value }))} />
-              </div>
-
-              <button type="submit" style={{ ...S.submitBtn, opacity: submitting ? 0.7 : 1 }} disabled={submitting}>
-                {submitting ? "Submitting…" : "Submit Leave Request"}
-              </button>
             </form>
           </div>
-
         </div>
-      </div>
+      )}
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
@@ -550,7 +547,7 @@ const LeavesPage = () => {
 
 const S = {
   page: { padding:24, minHeight:"100%", fontFamily:"inherit" },
-  twoCol: { display:"grid", gridTemplateColumns:"1fr 380px", gap:24, alignItems:"start" },
+  twoCol: { display:"grid", gridTemplateColumns:"1fr 380px", gap:24, alignItems:"stretch" },
   rightCol: { display:"flex", flexDirection:"column", gap:20 },
 
   card: { background:"#fff", borderRadius:16,

@@ -29,12 +29,12 @@ function WeeklyBarChart({ data }) {
       <svg viewBox={`0 0 ${data.length * gap} ${chartH + 48}`} style={{ width: "100%", overflow: "visible" }}>
         <defs>
           <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2563eb" />
-            <stop offset="100%" stopColor="#0ea5e9" />
+            <stop offset="0%" stopColor="#00ff15" />
+            <stop offset="100%" stopColor="#31963a" />
           </linearGradient>
           <linearGradient id="barGradAbsent" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#e2e8f0" />
-            <stop offset="100%" stopColor="#f1f5f9" />
+            <stop offset="0%" stopColor="#ffd900" />
+            <stop offset="100%" stopColor="#c4a940" />
           </linearGradient>
         </defs>
         {[0, 0.25, 0.5, 0.75, 1].map((t) => {
@@ -64,10 +64,10 @@ function WeeklyBarChart({ data }) {
       </svg>
       <div style={{ display: "flex", gap: 20, marginTop: 4, paddingLeft: 8 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#64748b" }}>
-          <span style={{ width: 10, height: 10, borderRadius: 3, background: "#2563eb", display: "inline-block" }} />Present
+          <span style={{ width: 10, height: 10, borderRadius: 3, background: "#10c400ef", display: "inline-block" }} />Present
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#64748b" }}>
-          <span style={{ width: 10, height: 10, borderRadius: 3, background: "#e2e8f0", display: "inline-block" }} />Absent
+          <span style={{ width: 10, height: 10, borderRadius: 3, background: "#b0b300", display: "inline-block" }} />Absent
         </span>
       </div>
     </div>
@@ -77,17 +77,17 @@ function WeeklyBarChart({ data }) {
 /* ─── DeptPieChart ───────────────────────────────────────────────── */
 function DeptPieChart({ data }) {
   const [hovered, setHovered] = useState(null);
-  const size = 180, cx = size / 2, cy = size / 2, outerR = 72, innerR = 44;
+  const size = 220, cx = size / 2, cy = size / 2, outerR = 90, innerR = 56;
   const total = data.reduce((s, d) => s + d.count, 0) || 1;
   const slices = [];
   let angle = -Math.PI / 2;
   data.forEach((d, i) => {
     const sweep = (d.count / total) * 2 * Math.PI;
     const r = hovered === i ? outerR + 5 : outerR;
-    const x1  = cx + r       * Math.cos(angle),        y1  = cy + r       * Math.sin(angle);
-    const x2  = cx + r       * Math.cos(angle + sweep), y2  = cy + r       * Math.sin(angle + sweep);
-    const x1i = cx + innerR  * Math.cos(angle),        y1i = cy + innerR  * Math.sin(angle);
-    const x2i = cx + innerR  * Math.cos(angle + sweep), y2i = cy + innerR  * Math.sin(angle + sweep);
+    const x1  = cx + r      * Math.cos(angle),         y1  = cy + r      * Math.sin(angle);
+    const x2  = cx + r      * Math.cos(angle + sweep),  y2  = cy + r      * Math.sin(angle + sweep);
+    const x1i = cx + innerR * Math.cos(angle),          y1i = cy + innerR * Math.sin(angle);
+    const x2i = cx + innerR * Math.cos(angle + sweep),  y2i = cy + innerR * Math.sin(angle + sweep);
     const large = sweep > Math.PI ? 1 : 0;
     slices.push({
       path: `M${x1i},${y1i} L${x1},${y1} A${r},${r} 0 ${large} 1 ${x2},${y2} L${x2i},${y2i} A${innerR},${innerR} 0 ${large} 0 ${x1i},${y1i} Z`,
@@ -97,23 +97,27 @@ function DeptPieChart({ data }) {
     });
     angle += sweep;
   });
+ 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }}>
-      <svg viewBox={`0 0 ${size} ${size}`} style={{ width: size, height: size, flexShrink: 0 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 20, width: "100%" }}>
+      <svg viewBox={`0 0 ${size} ${size}`} style={{ width: 220, height: 220, flexShrink: 0 }}>
         {slices.map((s, i) => (
-          <path key={i} d={s.path} fill={s.color} style={{ cursor: "pointer", transition: "all 0.2s ease" }}
+          <path key={i} d={s.path} fill={s.color}
+            style={{ cursor: "pointer", transition: "all 0.2s ease", opacity: hovered === null || hovered === i ? 1 : 0.45 }}
             onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)} />
         ))}
-        <text x={cx} y={cy - 8} textAnchor="middle" fontSize="22" fontWeight="700" fill="#1e293b">{total}</text>
-        <text x={cx} y={cy + 12} textAnchor="middle" fontSize="10" fill="#94a3b8">Present</text>
+        <text x={cx} y={cy - 8} textAnchor="middle" fontSize="24" fontWeight="700" fill="#1e293b">{total}</text>
+        <text x={cx} y={cy + 12} textAnchor="middle" fontSize="11" fill="#94a3b8">Present</text>
       </svg>
-      <div style={{ flex: 1, minWidth: 120 }}>
+ 
+      <div style={{ flex: 1, minWidth: 0 }}>
         {slices.map((s, i) => (
           <div key={i} onMouseEnter={() => setHovered(i)} onMouseLeave={() => setHovered(null)}
-            style={{ display: "flex", alignItems: "center", gap: 10, padding: "5px 8px", borderRadius: 8, marginBottom: 4, cursor: "default", background: hovered === i ? "#f8fafc" : "transparent", transition: "background 0.15s" }}>
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 10px", borderRadius: 8, marginBottom: 4,
+              cursor: "default", background: hovered === i ? "#f1f5f9" : "transparent", transition: "background 0.15s" }}>
             <span style={{ width: 10, height: 10, borderRadius: "50%", background: s.color, flexShrink: 0 }} />
-            <span style={{ fontSize: 12, color: "#475569", flex: 1, fontWeight: 500 }}>{s.label}</span>
-            <span style={{ fontSize: 12, color: "#1e293b", fontWeight: 700 }}>{s.pct}%</span>
+            <span style={{ fontSize: 13, color: "#475569", flex: 1, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.label}</span>
+            <span style={{ fontSize: 13, color: "#1e293b", fontWeight: 700, marginLeft: 6 }}>{s.pct}%</span>
           </div>
         ))}
       </div>
@@ -132,9 +136,9 @@ function StatCard({ label, value, sub, icon, accentColor, onClick }) {
         cursor: onClick ? "pointer" : "default", transform: hov && onClick ? "translateY(-2px)" : "none",
         transition: "all 0.2s ease", flex: "1 1 180px", minWidth: 0 }}>
       <div>
-        <p style={{ margin: 0, fontSize: 11, fontWeight: 600, color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.07em" }}>{label}</p>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 1000, color: "#464646", textTransform: "uppercase", letterSpacing: "0.07em" }}>{label}</p>
         <h2 style={{ margin: "6px 0 4px", fontSize: 28, fontWeight: 800, color: "#0f172a", lineHeight: 1 }}>{value}</h2>
-        <p style={{ margin: 0, fontSize: 12, color: accentColor, fontWeight: 500 }}>{sub}</p>
+        <p style={{ margin: 0, fontSize: 14, color: accentColor, fontWeight: 500 }}>{sub}</p>
       </div>
       <div style={{ width: 44, height: 44, borderRadius: 12, background: accentColor + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, flexShrink: 0 }}>{icon}</div>
     </div>
@@ -221,6 +225,7 @@ const DashboardPage = () => {
       } finally {
         if (!ignore) setLoading(false);
       }
+      
     };
     load();
     return () => { ignore = true; };
@@ -248,7 +253,7 @@ const DashboardPage = () => {
             label="Total Employees"
             value={summary?.totalEmployees ?? "—"}
             sub="Click to manage →"
-            icon="👥" accentColor="#2563eb"
+            icon="👥" accentColor="#0059ff"
             onClick={() => navigate("/employees")}
           />
         )}
@@ -257,7 +262,7 @@ const DashboardPage = () => {
             label="Present Today"
             value={summary?.presentToday ?? "—"}
             sub="View attendance →"
-            icon="✅" accentColor="#10b981"
+            icon="✅" accentColor="#0059ff"
             onClick={() => navigate("/attendance")}
           />
         )}
@@ -265,15 +270,15 @@ const DashboardPage = () => {
           label="Pending Leaves"
           value={pendingLeaves}
           sub="Review requests →"
-          icon="🕐" accentColor="#f59e0b"
+          icon="🕐" accentColor="#0059ff"
           onClick={() => navigate("/leaves")}
         />
         {user?.role !== ROLES.EMPLOYEE && summary?.onLeaveToday != null && (
           <StatCard
             label="On Leave Today"
             value={summary.onLeaveToday}
-            sub={`${period.month}/${period.year}`}
-            icon="🏖️" accentColor="#8b5cf6"
+            sub={`${period.month}/${period.year} →`}
+            icon="🏖️" accentColor="#0059ff"
             onClick={() => navigate("/leaves")}
           />
         )}
@@ -284,12 +289,12 @@ const DashboardPage = () => {
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
           <div style={{ background:"#fff", borderRadius:20, padding:"24px 28px", boxShadow:"0 2px 16px rgba(15,23,42,0.06)", border:"1.5px solid #f1f5f9" }}>
             <h3 style={{ margin:0, fontSize:15, fontWeight:700, color:"#0f172a" }}>Weekly Attendance</h3>
-            <p style={{ margin:"4px 0 16px", fontSize:12, color:"#94a3b8" }}>Present vs Absent — this week</p>
+            <p style={{ margin:"4px 0 16px", fontSize:16, color:"#303030" }}>Present vs Absent — this week</p>
             <WeeklyBarChart data={weeklyData} />
           </div>
           <div style={{ background:"#fff", borderRadius:20, padding:"24px 28px", boxShadow:"0 2px 16px rgba(15,23,42,0.06)", border:"1.5px solid #f1f5f9" }}>
             <h3 style={{ margin:0, fontSize:15, fontWeight:700, color:"#0f172a" }}>Attendance by Department</h3>
-            <p style={{ margin:"4px 0 16px", fontSize:12, color:"#94a3b8" }}>{period.month}/{period.year} — present days</p>
+            <p style={{ margin:"4px 0 16px", fontSize:16, color:"#303030" }}>{period.month}/{period.year} — present days</p>
             {deptData.length > 0
               ? <DeptPieChart data={deptData} />
               : <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:180, color:"#cbd5e1", fontSize:13 }}>No department data</div>
@@ -304,7 +309,7 @@ const DashboardPage = () => {
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:18 }}>
             <div>
               <h3 style={{ margin:0, fontSize:15, fontWeight:700, color:"#0f172a" }}>Leave Requests</h3>
-              <p style={{ margin:"4px 0 0", fontSize:12, color:"#94a3b8" }}>Latest pending approvals</p>
+              <p style={{ margin:"4px 0 0", fontSize:14, color:"#303030" }}>Latest pending approvals</p>
             </div>
             <button onClick={() => navigate("/leaves")} style={{ padding:"7px 16px", borderRadius:10, border:"1.5px solid #e2e8f0", background:"#fff", color:"#2563eb", fontSize:12, fontWeight:600, cursor:"pointer" }}>
               View All →
@@ -326,29 +331,7 @@ const DashboardPage = () => {
         </div>
       )}
 
-      {/* ── Quick Nav ── */}
-      <div style={{ background:"linear-gradient(135deg, #1e40af 0%, #0369a1 100%)", borderRadius:20, padding:"24px 32px", display:"flex", gap:16, flexWrap:"wrap", alignItems:"center", justifyContent:"space-between" }}>
-        <div>
-          <h3 style={{ margin:0, color:"#fff", fontSize:15, fontWeight:700 }}>Quick Navigation</h3>
-          <p style={{ margin:"4px 0 0", color:"rgba(255,255,255,0.6)", fontSize:12 }}>Jump to any section instantly</p>
-        </div>
-        <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-          {[
-            { label:"Employees",  path:"/employees",  icon:"👥", roles: [ROLES.ADMIN, ROLES.HR] },
-            { label:"Attendance", path:"/attendance", icon:"📋", roles: [ROLES.ADMIN, ROLES.HR] },
-            { label:"Leaves",     path:"/leaves",     icon:"🕐" },
-            { label:"Payroll",    path:"/payroll",    icon:"💳" },
-            { label:"Overtime",   path:"/overtime",   icon:"⏰" },
-          ]
-            .filter(item => !item.roles || item.roles.includes(user?.role))
-            .map(item => (
-              <button key={item.path} onClick={() => navigate(item.path)} style={{ padding:"8px 16px", borderRadius:10, border:"1.5px solid rgba(255,255,255,0.2)", background:"rgba(255,255,255,0.12)", color:"#fff", fontSize:12, fontWeight:600, cursor:"pointer", display:"flex", alignItems:"center", gap:6 }}>
-                {item.icon} {item.label}
-              </button>
-            ))
-          }
-        </div>
-      </div>
+      
     </div>
   );
 };

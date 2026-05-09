@@ -41,7 +41,7 @@ function fmtDate(iso) {
   return new Date(iso).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-const DEDUCTION_TABS = ['Record Deductions', 'Late Penalties', 'Deduction Reports'];
+const DEDUCTION_TABS = ['Record Deductions', 'Deduction Reports'];
 
 // ── component ──────────────────────────────────────────────────────────────────
 const DeductionsPage = () => {
@@ -76,17 +76,13 @@ const DeductionsPage = () => {
     note:            '',
   });
 
-  const [latePenaltyForm, setLatePenaltyForm] = useState({
-    month:         period.month,
-    year:          period.year,
-    amountPerLate: 200,
+  const [reportFilter, setReportFilter] = useState({
+    month: period.month,
+    year:  period.year,
   });
 
-  const [reportFilter, setReportFilter] = useState({
-    month:      period.month,
-    year:       period.year,
-    employeeId: '',
-  });
+  // ── employee overlay ─────────────────────────────────────────────────────
+  const [empOverlay, setEmpOverlay] = useState(null); // { employeeId, name, month, year }
 
   // ── derived ─────────────────────────────────────────────────────────────────
   const pendingDeductions = useMemo(
@@ -174,28 +170,6 @@ const DeductionsPage = () => {
     }
   };
 
-  // ── run late penalty ──────────────────────────────────────────────────────
-  const submitLatePenalty = async () => {
-    setError(''); setMessage('');
-    setSubmitting(true);
-    try {
-      const result = await api.runLatePenalty({
-        month:         Number(latePenaltyForm.month),
-        year:          Number(latePenaltyForm.year),
-        amountPerLate: Number(latePenaltyForm.amountPerLate),
-      });
-      setMessage(
-        `Late penalty run completed. ` +
-        `${result.createdCount} new deduction(s) created from ${result.lateCount} late record(s).`
-      );
-      await reloadDetailed(latePenaltyForm.month, latePenaltyForm.year);
-    } catch (err) {
-      setError(toReadableError(err));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   // ── fetch report ──────────────────────────────────────────────────────────
   const fetchReport = async () => {
     setError(''); setMessage('');
@@ -203,7 +177,6 @@ const DeductionsPage = () => {
       const rows = await api.deductionReport({
         month:      Number(reportFilter.month),
         year:       Number(reportFilter.year),
-        employeeId: reportFilter.employeeId || undefined,
       });
       setReportRows(rows || []);
     } catch (err) { setError(toReadableError(err)); }
@@ -275,8 +248,6 @@ const DeductionsPage = () => {
       </div>
     );
   }
-
-  const reportLabel = `${MONTH_NAMES[(reportFilter.month || 1) - 1]} ${reportFilter.year}`;
 
   // ── render ────────────────────────────────────────────────────────────────
   return (
@@ -609,185 +580,9 @@ const DeductionsPage = () => {
         </>
       )}
 
-      {/* ══════════════ TAB 1: Late Penalties ══════════════ */}
+
+      {/* ══════════════ TAB 1: Deduction Reports ══════════════ */}
       {activeTab === 1 && (
-        <div style={S.card}>
-          <div style={S.cardTitle}>Late Penalty Runner</div>
-          <div style={{ padding: '0 24px 8px', color: '#64748b', fontSize: 13, lineHeight: 1.6 }}>
-            Automatically creates a deduction for each employee marked "Late" in attendance for the selected month.
-            Running again is safe — it won't double-charge.
-          </div>
-
-          <div style={{ ...S.formRow, padding: '16px 24px 24px' }}>
-            <div style={S.formField}>
-              <label style={S.fieldLabel}>Month</label>
-              <select
-                className="ded-input"
-                value={latePenaltyForm.month}
-                onChange={e => setLatePenaltyForm(p => ({ ...p, month: e.target.value }))}
-                style={S.input}
-              >
-                {MONTH_NAMES.map((n, i) => <option key={i} value={i + 1}>{n}</option>)}
-              </select>
-            </div>
-            <div style={S.formField}>
-              <label style={S.fieldLabel}>Year</label>
-              <input
-                className="ded-input"
-                type="number" min="2000"
-                value={latePenaltyForm.year}
-                onChange={e => setLatePenaltyForm(p => ({ ...p, year: e.target.value }))}
-                style={S.input}
-              />
-            </div>
-            <div style={S.formField}>
-              <label style={S.fieldLabel}>Amount Per Late (PKR)</label>
-              <input
-                className="ded-input"
-                type="number" min="0" step="1"
-                value={latePenaltyForm.amountPerLate}
-                onChange={e => setLatePenaltyForm(p => ({ ...p, amountPerLate: e.target.value }))}
-                style={S.input}
-              />
-            </div>
-            <div style={{ ...S.formField, justifyContent: 'flex-end', alignItems: 'flex-end' }}>
-              <button
-                className="ded-btn"
-                style={{ ...S.addBtn, opacity: submitting ? 0.6 : 1 }}
-                onClick={submitLatePenalty}
-                disabled={submitting}
-              >
-                {submitting ? 'Running…' : '⚡ Run Late Penalties'}
-              </button>
-            </div>
-          </div>
-
-          {/* Pending late deductions review */}
-          {isAdminOrHR && (() => {
-            const lateRows = detailedDeductions.filter(d => {
-              const t = (d.TypeName || '').toLowerCase();
-              return t.includes('late') || t.includes('penalty');
-            });
-            const latePending = lateRows.filter(d => !d.Status || d.Status === 'Pending');
-
-            return (
-              <>
-                <div style={{ ...S.cardTitle, borderTop: '1px solid #f1f5f9', paddingTop: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingRight: 24 }}>
-                  <span>Pending Late Deductions — Review</span>
-                  {latePending.length > 0 && isAdminOrHR && (
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button
-                        className="ded-btn"
-                        style={{ ...S.bulkAcceptBtn, opacity: bulkLoading ? 0.6 : 1 }}
-                        onClick={async () => {
-                          setBulkLoading('accept'); setError(''); setMessage('');
-                          const ids = latePending.map(d => d.DeductionID);
-                          const results = await Promise.allSettled(ids.map(id => api.acceptDeduction(id)));
-                          const succeeded = ids.filter((_, i) => results[i].status === 'fulfilled');
-                          setDetailedDeductions(prev => prev.map(d => succeeded.includes(d.DeductionID) ? { ...d, Status: 'Applied' } : d));
-                          setMessage(`${succeeded.length} late deduction(s) accepted.`);
-                          setBulkLoading(null);
-                        }}
-                        disabled={!!bulkLoading}
-                      >
-                        {bulkLoading === 'accept' ? 'Accepting…' : `✓ Accept All (${latePending.length})`}
-                      </button>
-                      <button
-                        className="ded-btn"
-                        style={{ ...S.bulkWaiveBtn, opacity: bulkLoading ? 0.6 : 1 }}
-                        onClick={async () => {
-                          setBulkLoading('waive'); setError(''); setMessage('');
-                          const ids = latePending.map(d => d.DeductionID);
-                          const results = await Promise.allSettled(ids.map(id => api.waiveDeduction(id)));
-                          const succeeded = ids.filter((_, i) => results[i].status === 'fulfilled');
-                          setDetailedDeductions(prev => prev.map(d => succeeded.includes(d.DeductionID) ? { ...d, Status: 'Waived' } : d));
-                          setMessage(`${succeeded.length} late deduction(s) waived.`);
-                          setBulkLoading(null);
-                        }}
-                        disabled={!!bulkLoading}
-                      >
-                        {bulkLoading === 'waive' ? 'Waiving…' : `✕ Waive All (${latePending.length})`}
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <div style={S.tableWrap}>
-                  <table style={S.table}>
-                    <thead>
-                      <tr>{['Employee','Amount','Date','Note','Status','Actions'].map(h => (
-                        <th key={h} style={S.th}>{h}</th>
-                      ))}</tr>
-                    </thead>
-                    <tbody>
-                      {lateRows.map((row, i) => {
-                        const isPending = !row.Status || row.Status === 'Pending';
-                        const isApplied = row.Status === 'Applied';
-                        const isWaived  = row.Status === 'Waived';
-                        const busy = actionLoading === row.DeductionID;
-                        return (
-                          <tr key={row.DeductionID ?? i} className="ded-row" style={i % 2 !== 0 ? S.rowAlt : {}}>
-                            <td style={S.td}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                <div style={{ ...S.avatar, background: avatarColor(row.FullName || '') }}>
-                                  {getInitials(row.FullName || '')}
-                                </div>
-                                <span style={S.empName}>{row.FullName || '—'}</span>
-                              </div>
-                            </td>
-                            <td style={{ ...S.td, color: '#ef4444', fontWeight: 700 }}>{formatPKR(row.Amount)}</td>
-                            <td style={{ ...S.td, color: '#475569' }}>{fmtDate(row.DeductionDate)}</td>
-                            <td style={{ ...S.td, color: '#64748b', fontSize: 13 }}>{row.Note || '—'}</td>
-                            <td style={S.td}>
-                              {isApplied && <span style={{ ...S.pill, background: '#dcfce7', color: '#16a34a', border: '1px solid #86efac' }}>Applied</span>}
-                              {isWaived  && <span style={{ ...S.pill, background: '#f1f5f9', color: '#64748b', border: '1px solid #e2e8f0' }}>Waived</span>}
-                              {isPending && <span style={{ ...S.pill, background: '#fef3c7', color: '#d97706', border: '1px solid #fde68a' }}>Pending</span>}
-                            </td>
-                            <td style={S.td}>
-                              <div style={{ display: 'flex', gap: 6 }}>
-                                {!isApplied && (
-                                  <button
-                                    className="ded-btn"
-                                    style={{ ...S.actionBtn, ...S.acceptBtn, opacity: busy ? 0.6 : 1 }}
-                                    onClick={() => handleAccept(row.DeductionID)}
-                                    disabled={busy || !!bulkLoading}
-                                  >
-                                    {busy ? '…' : '✓ Accept'}
-                                  </button>
-                                )}
-                                {!isWaived && (
-                                  <button
-                                    className="ded-btn"
-                                    style={{ ...S.actionBtn, ...S.waiveBtn, opacity: busy ? 0.6 : 1 }}
-                                    onClick={() => handleWaive(row.DeductionID)}
-                                    disabled={busy || !!bulkLoading}
-                                  >
-                                    {busy ? '…' : '✕ Waive'}
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {lateRows.length === 0 && (
-                        <tr>
-                          <td colSpan={6} style={{ ...S.td, textAlign: 'center', color: '#94a3b8', padding: '40px 16px' }}>
-                            <div style={{ fontSize: 28, marginBottom: 8 }}>📭</div>
-                            No late penalty deductions. Run the penalty above to generate them.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* ══════════════ TAB 2: Deduction Reports ══════════════ */}
-      {activeTab === 2 && (
         <div style={S.card}>
           <div style={S.cardTitle}>Deduction Report</div>
           <div style={S.formRow}>
@@ -812,18 +607,6 @@ const DeductionsPage = () => {
                 style={S.input}
               />
             </div>
-            <div style={S.formField}>
-              <label style={S.fieldLabel}>Employee (optional)</label>
-              <select
-                className="ded-input"
-                value={reportFilter.employeeId}
-                onChange={e => setReportFilter(p => ({ ...p, employeeId: e.target.value }))}
-                style={S.input}
-              >
-                <option value="">All</option>
-                {employees.map(e => <option key={e.EmployeeID} value={e.EmployeeID}>{e.FullName}</option>)}
-              </select>
-            </div>
             <div style={{ ...S.formField, justifyContent: 'flex-end', alignItems: 'flex-end' }}>
               <button className="ded-btn" style={S.addBtn} onClick={fetchReport}>Load Report</button>
             </div>
@@ -832,28 +615,74 @@ const DeductionsPage = () => {
           <div style={S.tableWrap}>
             <table style={S.table}>
               <thead>
-                <tr>{['Employee','Type','Total Amount'].map(h => <th key={h} style={S.th}>{h}</th>)}</tr>
+                <tr>{['Employee','Type','Total Amount','Details'].map(h => <th key={h} style={S.th}>{h}</th>)}</tr>
               </thead>
               <tbody>
-                {reportRows.map((row, i) => (
-                  <tr key={`${row.EmployeeID}-${row.TypeName}-${i}`} className="ded-row" style={i % 2 !== 0 ? S.rowAlt : {}}>
-                    <td style={S.td}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{ ...S.avatar, background: avatarColor(row.FullName || '') }}>
-                          {getInitials(row.FullName || '')}
-                        </div>
-                        <span style={S.empName}>{row.FullName}</span>
-                      </div>
-                    </td>
-                    <td style={S.td}><span style={S.typeBadge}>{row.TypeName}</span></td>
-                    <td style={{ ...S.td, color: '#ef4444', fontWeight: 700, fontFamily: 'monospace' }}>
-                      {formatPKR(row.TotalAmount)}
-                    </td>
-                  </tr>
-                ))}
+                {(() => {
+                  // Group all rows by employee — one row per person
+                  const empMap = {};
+                  const empOrder = [];
+                  reportRows.forEach(row => {
+                    const id = row.EmployeeID;
+                    if (!empMap[id]) {
+                      empMap[id] = { name: row.FullName, deductions: [], total: 0 };
+                      empOrder.push(id);
+                    }
+                    empMap[id].deductions.push({ type: row.TypeName, amount: row.TotalAmount });
+                    empMap[id].total += Number(row.TotalAmount) || 0;
+                  });
+
+                  return empOrder.map((id, i) => {
+                    const emp = empMap[id];
+                    return (
+                      <tr key={id} className="ded-row" style={i % 2 !== 0 ? S.rowAlt : {}}>
+                        <td style={S.td}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <div style={{ ...S.avatar, background: avatarColor(emp.name || '') }}>
+                              {getInitials(emp.name || '')}
+                            </div>
+                            <span style={S.empName}>{emp.name}</span>
+                          </div>
+                        </td>
+                        <td style={S.td}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {emp.deductions.map((d, di) => (
+                              <span key={di} style={S.typeBadge}>{d.type}</span>
+                            ))}
+                          </div>
+                        </td>
+                        <td style={{ ...S.td, color: '#ef4444', fontWeight: 700, fontFamily: 'monospace' }}>
+                          {formatPKR(emp.total)}
+                        </td>
+                        <td style={S.td}>
+                          <button
+                            title="View employee deduction summary"
+                            onClick={() => setEmpOverlay({
+                              employeeId: id,
+                              name: emp.name,
+                              month: reportFilter.month,
+                              year: reportFilter.year,
+                              deductions: emp.deductions,
+                            })}
+                            style={{
+                              background: '#f1f5f9', border: '1.5px solid #e2e8f0', borderRadius: 8,
+                              width: 32, height: 32, cursor: 'pointer', display: 'flex',
+                              alignItems: 'center', justifyContent: 'center', fontSize: 15,
+                              transition: 'background .15s, border-color .15s',
+                            }}
+                            onMouseEnter={e => { e.currentTarget.style.background = '#e2e8f0'; e.currentTarget.style.borderColor = '#94a3b8'; }}
+                            onMouseLeave={e => { e.currentTarget.style.background = '#f1f5f9'; e.currentTarget.style.borderColor = '#e2e8f0'; }}
+                          >
+                            📋
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  });
+                })()}
                 {reportRows.length === 0 && (
                   <tr>
-                    <td colSpan={3} style={{ ...S.td, textAlign: 'center', color: '#94a3b8', padding: '40px 16px' }}>
+                    <td colSpan={4} style={{ ...S.td, textAlign: 'center', color: '#94a3b8', padding: '40px 16px' }}>
                       <div style={{ fontSize: 28, marginBottom: 8 }}>📊</div>
                       No deductions found. Click "Load Report".
                     </td>
@@ -862,6 +691,79 @@ const DeductionsPage = () => {
               </tbody>
             </table>
           </div>
+
+          {/* ── Employee Deduction Overlay ── */}
+          {empOverlay && (() => {
+            const monthName = MONTH_NAMES[(Number(empOverlay.month) || 1) - 1];
+            const totalDed  = empOverlay.deductions.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+            return (
+              <div
+                onClick={() => setEmpOverlay(null)}
+                style={{
+                  position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  zIndex: 1000, animation: 'fadeUp .18s ease',
+                }}
+              >
+                <div
+                  onClick={e => e.stopPropagation()}
+                  style={{
+                    background: '#fff', borderRadius: 16, boxShadow: '0 20px 60px rgba(0,0,0,0.18)',
+                    width: 440, maxWidth: '92vw', overflow: 'hidden',
+                    animation: 'fadeUp .18s ease',
+                  }}
+                >
+                  {/* Header */}
+                  <div style={{ background: '#1e293b', padding: '20px 24px', display: 'flex', alignItems: 'center', gap: 14 }}>
+                    <div style={{ ...S.avatar, background: avatarColor(empOverlay.name), width: 42, height: 42, fontSize: 15 }}>
+                      {getInitials(empOverlay.name)}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ color: '#fff', fontWeight: 700, fontSize: 15 }}>{empOverlay.name}</div>
+                      <div style={{ color: '#94a3b8', fontSize: 12, marginTop: 2 }}>
+                        Deduction Summary · {monthName} {empOverlay.year}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setEmpOverlay(null)}
+                      style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: 8, width: 30, height: 30, cursor: 'pointer', color: '#fff', fontSize: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    >×</button>
+                  </div>
+
+                  {/* Stats row */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, background: '#f1f5f9' }}>
+                    <div style={{ background: '#fff', padding: '16px 24px' }}>
+                      <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Total Deductions</div>
+                      <div style={{ fontSize: 26, fontWeight: 800, color: '#ef4444', fontFamily: 'monospace' }}>{empOverlay.deductions.length}</div>
+                    </div>
+                    <div style={{ background: '#fff', padding: '16px 24px' }}>
+                      <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>Total Amount</div>
+                      <div style={{ fontSize: 20, fontWeight: 800, color: '#ef4444', fontFamily: 'monospace' }}>{formatPKR(totalDed)}</div>
+                    </div>
+                  </div>
+
+                  {/* Deductions breakdown */}
+                  <div style={{ padding: '16px 24px 24px' }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>Breakdown by Reason</div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {empOverlay.deductions.map((d, i) => (
+                        <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc', borderRadius: 8, padding: '10px 14px', border: '1px solid #f1f5f9' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span style={{ fontSize: 16 }}>🔻</span>
+                            <span style={S.typeBadge}>{d.type}</span>
+                          </div>
+                          <span style={{ fontWeight: 700, color: '#ef4444', fontFamily: 'monospace', fontSize: 14 }}>{formatPKR(d.amount)}</span>
+                        </div>
+                      ))}
+                      {empOverlay.deductions.length === 0 && (
+                        <div style={{ textAlign: 'center', color: '#94a3b8', padding: '20px 0', fontSize: 13 }}>No deductions found.</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>

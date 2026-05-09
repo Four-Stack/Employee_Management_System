@@ -17,7 +17,7 @@ const AppLayout = () => {
       { to: "/deductions", label: "Deductions", roles: [ROLES.ADMIN, ROLES.HR] },
       { to: "/payroll", label: "Payroll", roles: [ROLES.ADMIN, ROLES.FINANCE] },
       { to: "/my-portal", label: "My Portal", roles: [ROLES.EMPLOYEE] },
-      { to: "/master-data", label: "Master Data", roles: [ROLES.ADMIN] },
+      { to: "/master-data", label: "Departments", roles: [ROLES.ADMIN] },
     ],
     []
   );
@@ -28,9 +28,8 @@ const AppLayout = () => {
     <div className="app-layout">
       <aside className={`sidebar ${navOpen ? "open" : ""}`}>
         <div className="brand-block">
-          <span className="brand-kicker">EMPS</span>
-          <h1>Employee Management</h1>
-          <p>Backend-first payroll operations console</p>
+          <h1>FOUR STACK</h1>
+          <p>EMPLOYEE MANAGEMENT SYSTEM</p>
         </div>
 
         <nav>
@@ -63,7 +62,7 @@ const AppLayout = () => {
           </button>
           <div>
             <p className="topbar-heading">Operations Workspace</p>
-            <p className="topbar-sub">Monitor people, time, and payroll with one contract-safe UI.</p>
+            <p className="topbar-sub">Manage your Employees with Perfection!</p>
           </div>
           <div style={{
             display: "flex",
