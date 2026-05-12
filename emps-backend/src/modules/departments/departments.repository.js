@@ -5,7 +5,7 @@ const listDepartments = async () => {
     text: `
       SELECT DepartmentID, DepartmentName, IsActive, CreatedAt, UpdatedAt
       FROM Departments
-      ORDER BY DepartmentName
+      ORDER BY DepartmentID ASC
     `,
   });
   return result.recordset;

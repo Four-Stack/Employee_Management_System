@@ -7,7 +7,7 @@ const list = async () => {
              dept.DepartmentName
       FROM Designations d
       INNER JOIN Departments dept ON dept.DepartmentID = d.DepartmentID
-      ORDER BY dept.DepartmentName, d.DesignationTitle
+      ORDER BY DesignationID ASC
     `,
   });
   return result.recordset;

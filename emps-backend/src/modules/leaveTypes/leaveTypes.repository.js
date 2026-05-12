@@ -5,7 +5,7 @@ const list = async () => {
     text: `
       SELECT LeaveTypeID, LeaveName, MaxDays, CreatedAt, UpdatedAt
       FROM LeaveTypes
-      ORDER BY LeaveName
+      ORDER BY LeaveTypeID
     `,
   });
   return result.recordset;
