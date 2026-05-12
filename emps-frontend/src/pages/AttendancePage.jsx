@@ -98,13 +98,16 @@ const AttendancePage = () => {
         ]);
         if (ignore) return;
 
-        employeesRef.current = empData;
-        setEmployees(empData);
+        const activeEmployees = empData.filter(
+          e => (e.EmploymentStatus || '').toLowerCase() !== 'resigned'
+        );
+        employeesRef.current = activeEmployees;
+        setEmployees(activeEmployees);
         setHistory(histData);
         setSummary(sumData);
         setWorkingDays(wdData);
 
-        const { statuses, notes, lateTimes } = buildDefaultRowState(empData);
+        const { statuses, notes, lateTimes } = buildDefaultRowState(activeEmployees);
         setRowStatuses(statuses);
         setRowNotes(notes);
         setRowLateTimes(lateTimes);
@@ -392,7 +395,7 @@ const AttendancePage = () => {
                       </td>
                       {/* Department */}
                       <td style={S.td}>
-                        <span style={S.deptBadge}>{emp.Department || '—'}</span>
+                        <span style={S.deptBadge}>{emp.DepartmentName || '—'}</span>
                       </td>
                       {/* Status chips */}
                       <td style={S.td}>
