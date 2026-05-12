@@ -7,20 +7,20 @@ const AppLayout = () => {
   const { user, logout } = useAuth();
   const [navOpen, setNavOpen] = useState(false);
 
-  const navItems = useMemo(
-    () => [
-      { to: "/", label: "Dashboard", roles: [ROLES.ADMIN, ROLES.HR] },
-      { to: "/employees", label: "Employees", roles: [ROLES.ADMIN, ROLES.HR, ROLES.FINANCE] },
-      { to: "/attendance", label: "Attendance", roles: [ROLES.ADMIN, ROLES.HR] },
-      { to: "/leaves", label: "Leaves", roles: [ROLES.ADMIN, ROLES.HR] },
-      { to: "/overtime", label: "Overtime", roles: [ROLES.ADMIN, ROLES.HR] },
-      { to: "/deductions", label: "Deductions", roles: [ROLES.ADMIN, ROLES.HR] },
-      { to: "/payroll", label: "Payroll", roles: [ROLES.ADMIN, ROLES.FINANCE] },
-      { to: "/my-portal", label: "My Portal", roles: [ROLES.EMPLOYEE] },
-      { to: "/master-data", label: "Departments", roles: [ROLES.ADMIN] },
-    ],
-    []
-  );
+const navItems = useMemo(
+  () => [
+    { to: "/", label: "📊 Dashboard", roles: [ROLES.ADMIN, ROLES.HR] },
+    { to: "/employees", label: "👥 Employees", roles: [ROLES.ADMIN, ROLES.HR, ROLES.FINANCE] },
+    { to: "/attendance", label: "🕒 Attendance", roles: [ROLES.ADMIN, ROLES.HR] },
+    { to: "/leaves", label: "🌴 Leaves", roles: [ROLES.ADMIN, ROLES.HR] },
+    { to: "/overtime", label: "⏱️ Overtime", roles: [ROLES.ADMIN, ROLES.HR] },
+    { to: "/deductions", label: "💸 Deductions", roles: [ROLES.ADMIN, ROLES.HR] },
+    { to: "/payroll", label: "💰 Payroll", roles: [ROLES.ADMIN, ROLES.FINANCE] },
+    { to: "/my-portal", label: "🧑‍💼 My Portal", roles: [ROLES.EMPLOYEE] },
+    { to: "/master-data", label: "🏢 Departments", roles: [ROLES.ADMIN] },
+  ],
+  []
+);
 
   const filteredItems = navItems.filter((item) => item.roles.includes(user?.role));
 

@@ -25,17 +25,6 @@ const initialEmployeeForm = {
   contactNumber: "", employmentStatus: "Active", joinDate: toIsoDate(),
 };
 
-/* ── Search helper ──────────────────────────────────────────── */
-const matchesSearch = (emp, query) => {
-  if (!query.trim()) return true;
-  const q = query.trim().toLowerCase();
-  return (
-    String(emp.EmployeeID).toLowerCase().includes(q) ||
-    (emp.FullName  || "").toLowerCase().includes(q)  ||
-    (emp.CNIC      || "").toLowerCase().replace(/-/g, "").includes(q.replace(/-/g, ""))
-  );
-};
-
 /* ── inline styles ──────────────────────────────────────────── */
 const css = `
   .emp-badge {
@@ -70,40 +59,6 @@ const css = `
   .emp-del-btn:disabled { opacity: .4; cursor: not-allowed; }
 
   .emp-former-row td { opacity: .6; }
-
-  /* ── Search bar ── */
-  .emp-search-wrap {
-    display: flex; align-items: center; gap: 10px;
-    margin-bottom: 14px;
-  }
-  .emp-search-input-wrap {
-    position: relative; flex: 1; max-width: 420px;
-  }
-  .emp-search-icon {
-    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
-    color: #9ca3af; pointer-events: none; display: flex; align-items: center;
-  }
-  .emp-search-input {
-    width: 100%; padding: 8px 12px 8px 36px;
-    border: 1.5px solid #e5e7eb; border-radius: 9px;
-    font-size: 13px; background: #fafafa; outline: none;
-    transition: border-color .15s, box-shadow .15s;
-    box-sizing: border-box;
-  }
-  .emp-search-input:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99,102,241,.1);
-  }
-  .emp-search-clear {
-    position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
-    background: none; border: none; cursor: pointer; color: #9ca3af;
-    font-size: 15px; line-height: 1; padding: 2px 4px; border-radius: 4px;
-    display: flex; align-items: center;
-  }
-  .emp-search-clear:hover { color: #6b7280; background: #f3f4f6; }
-  .emp-search-count {
-    font-size: 12px; color: #6b7280; white-space: nowrap;
-  }
 `;
 
 const badgeClass = (status) => {
@@ -124,7 +79,6 @@ const EmployeesPage = () => {
   const [departments,  setDepartments]  = useState([]);
   const [designations, setDesignations] = useState([]);
   const [employeeForm, setEmployeeForm] = useState(initialEmployeeForm);
-  const [searchQuery,  setSearchQuery]  = useState("");
 
   // pending status change per row: { [employeeId]: "Active" | "Resigned" }
   const [pendingStatus, setPendingStatus] = useState({});
@@ -213,12 +167,6 @@ const EmployeesPage = () => {
     }
   };
 
-  /* ── Filtered lists ─────────────────────────────────────── */
-  const filteredActive = active.filter((e) => matchesSearch(e, searchQuery));
-  const filteredFormer = former.filter((e) => matchesSearch(e, searchQuery));
-  const totalFiltered  = filteredActive.length + filteredFormer.length;
-  const isFiltering    = searchQuery.trim().length > 0;
-
   if (loading) return <div className="loading-shell">Loading employees…</div>;
 
   return (
@@ -290,38 +238,6 @@ const EmployeesPage = () => {
           title="Employees"
           subtitle={`${active.length} active employee${active.length !== 1 ? "s" : ""}`}
         >
-          {/* Search bar */}
-          <div className="emp-search-wrap">
-            <div className="emp-search-input-wrap">
-              <span className="emp-search-icon">
-                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="9" cy="9" r="7"/><line x1="15" y1="15" x2="19" y2="19"/>
-                </svg>
-              </span>
-              <input
-                type="text"
-                className="emp-search-input"
-                placeholder="Search by name, CNIC, or employee ID…"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button
-                  className="emp-search-clear"
-                  onClick={() => setSearchQuery("")}
-                  title="Clear search"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-            {isFiltering && (
-              <span className="emp-search-count">
-                {totalFiltered} result{totalFiltered !== 1 ? "s" : ""}
-              </span>
-            )}
-          </div>
-
           <div className="table-wrap">
             <table>
               <thead>
@@ -333,7 +249,7 @@ const EmployeesPage = () => {
                 </tr>
               </thead>
               <tbody>
-                {filteredActive.map((emp) => {
+                {active.map((emp) => {
                   const pending = pendingStatus[emp.EmployeeID] ?? emp.EmploymentStatus;
                   const changed = pending !== emp.EmploymentStatus;
                   return (
@@ -379,9 +295,44 @@ const EmployeesPage = () => {
                     </tr>
                   );
                 })}
-                {filteredActive.length === 0 && (
+                {active.length === 0 && (
                   <tr><td colSpan={isAdminOrHR ? 8 : 7} style={{ textAlign: "center", color: "#aaa" }}>
-                    {isFiltering ? `No active employees match "${searchQuery}".` : "No active employees."}
+                    No active employees.
+                  </td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </SectionCard>
+
+        {/* ── Former Employees ───────────────────────────────── */}
+        <SectionCard
+          title="Former Employees"
+          subtitle="Resigned staff — read only"
+        >
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th><th>Name</th><th>CNIC</th>
+                  <th>Department</th><th>Designation</th>
+                  <th>Join Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {former.map((emp) => (
+                  <tr key={emp.EmployeeID} className="emp-former-row">
+                    <td>{emp.EmployeeID}</td>
+                    <td>{emp.FullName}</td>
+                    <td style={{ fontFamily: "monospace", fontSize: 12 }}>{emp.CNIC}</td>
+                    <td>{emp.DepartmentName}</td>
+                    <td>{emp.Designation}</td>
+                    <td>{formatDate(emp.JoinDate)}</td>
+                  </tr>
+                ))}
+                {former.length === 0 && (
+                  <tr><td colSpan={6} style={{ textAlign: "center", color: "#aaa" }}>
+                    No former employees.
                   </td></tr>
                 )}
               </tbody>
