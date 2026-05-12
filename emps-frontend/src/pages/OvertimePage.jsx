@@ -21,8 +21,8 @@ const css = `
   .ot-banner svg { flex-shrink: 0; }
 
   /* Form grid */
-  .ot-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem 1.25rem; align-items: end; }
-  .ot-form label { display: flex; flex-direction: column; gap: .35rem; font-size: .8125rem; font-weight: 600; color: #4b5563; letter-spacing: .02em; text-transform: uppercase; }
+  .ot-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem 1.9rem; align-items: end; }
+  .ot-form label { display: flex; flex-direction: column; gap: .2rem; font-size: .8125rem; font-weight: 300; color: #000000; letter-spacing: .1em; text-transform: uppercase; }
   .ot-form input,
   .ot-form select {
     padding: .5rem .75rem; border-radius: 7px;
@@ -36,7 +36,7 @@ const css = `
   .ot-form input::placeholder { color: #9ca3af; font-size: .875rem; }
 
   /* Form action row */
-  .ot-form-footer { display: flex; justify-content: flex-end; padding-top: .5rem; }
+  .ot-form-footer { display: flex; justify-content: flex-end; padding-top: .5rem; margin-top: -.5rem; }
 
   /* Divider between form and table */
   .ot-divider { border: none; border-top: 1px solid #f0f0f0; margin: 1.5rem 0 1.25rem; }
@@ -76,8 +76,8 @@ const css = `
   .ot-btn:active { transform: scale(.97); }
   .ot-btn.primary   { background: #6366f1; color: #fff; }
   .ot-btn.primary:hover   { opacity: .88; }
-  .ot-btn.secondary { background: #f3f4f6; color: #374151; border: 1.5px solid #e5e7eb; }
-  .ot-btn.secondary:hover { background: #e5e7eb; }
+  .ot-btn.secondary { background: #6366f1; color: #fff; border: 1.5px solid #e5e7eb; }
+  .ot-btn.secondary:hover { opacity: .88; }
 
   /* Section label chip */
   .ot-chip {
@@ -196,10 +196,8 @@ const OvertimePage = () => {
         {/* ══ ADMIN: Overtime Rates ══════════════════════════════════════════ */}
         {user?.role === ROLES.ADMIN && (
           <SectionCard
-            title="Overtime Rates"
-            subtitle="Create or update overtime rates per designation"
+            title="Add/Update Overtime Rates and Multiplier"
           >
-            <span className="ot-chip">Admin only</span>
 
             <form className="ot-form" onSubmit={submitRate}>
               <label>
@@ -232,7 +230,7 @@ const OvertimePage = () => {
                 />
               </label>
               {/* push button to its own row */}
-              <div style={{ gridColumn: "1 / -1" }} className="ot-form-footer">
+              <div className="ot-form-footer">
                 <button type="submit" className="ot-btn primary">Save Rate</button>
               </div>
             </form>
@@ -317,7 +315,7 @@ const OvertimePage = () => {
                 onChange={(e) => setRecordForm((p) => ({ ...p, hourlyRate: e.target.value }))}
               />
             </label>
-            <div style={{ gridColumn: "1 / -1" }} className="ot-form-footer">
+            <div className="ot-form-footer">
               <button type="submit" className="ot-btn secondary">Save Record</button>
             </div>
           </form>
@@ -357,7 +355,7 @@ const OvertimePage = () => {
                 ))}
               </select>
             </label>
-            <div style={{ gridColumn: "1 / -1" }} className="ot-form-footer">
+            <div className="ot-form-footer">
               <button type="submit" className="ot-btn secondary">Load Summary</button>
             </div>
           </form>
