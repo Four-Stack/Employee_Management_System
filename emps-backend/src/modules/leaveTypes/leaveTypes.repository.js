@@ -72,11 +72,22 @@ const update = async (leaveTypeId, payload) => {
   });
   return result.recordset[0] || null;
 };
+const remove = async (leaveTypeId) => {
+  await query({
+    text: `DELETE FROM Leaves WHERE LeaveTypeID = @leaveTypeId`,
+    inputs: [{ name: "leaveTypeId", type: sql.Int, value: leaveTypeId }],
+  });
 
+  await query({
+    text: `DELETE FROM LeaveTypes WHERE LeaveTypeID = @leaveTypeId`,
+    inputs: [{ name: "leaveTypeId", type: sql.Int, value: leaveTypeId }],
+  });
+};
 module.exports = {
   list,
   findById,
   findByName,
   create,
   update,
+  remove,
 };

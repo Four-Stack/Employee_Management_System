@@ -29,8 +29,18 @@ const update = async (departmentId, { departmentName }) => {
   return repository.updateDepartment(departmentId, departmentName);
 };
 
+const remove = async (departmentId) => {
+  const byId = await repository.findById(departmentId);
+
+  if (!byId) {
+    throw new ApiError(404, "Department not found", "DEPARTMENT_NOT_FOUND");
+  }
+
+  return repository.deleteDepartment(departmentId);
+};
 module.exports = {
   list,
   create,
   update,
+  remove,
 };

@@ -24,9 +24,17 @@ const update = async (leaveTypeId, payload) => {
   }
   return repository.update(leaveTypeId, payload);
 };
+const remove = async (leaveTypeId) => {
+  const existing = await repository.findById(leaveTypeId);
+  if (!existing) {
+    throw new ApiError(404, "Leave type not found", "LEAVE_TYPE_NOT_FOUND");
+  }
 
+  await repository.remove(leaveTypeId);
+};
 module.exports = {
   list,
   create,
   update,
+  remove,
 };

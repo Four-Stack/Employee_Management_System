@@ -33,19 +33,9 @@ const update = async (designationId, payload) => {
 
 const remove = async (designationId) => {
   const existing = await repository.findById(designationId);
+
   if (!existing) {
     throw new ApiError(404, "Designation not found", "DESIGNATION_NOT_FOUND");
-  }
-
-  const activeEmployees = await repository.countActiveEmployeesByDesignation(
-    existing.DesignationID
-  );
-  if (activeEmployees > 0) {
-    throw new ApiError(
-      409,
-      "Designation is assigned to active employees",
-      "DESIGNATION_IN_USE"
-    );
   }
 
   await repository.remove(designationId);

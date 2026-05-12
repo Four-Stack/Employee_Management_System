@@ -32,4 +32,5 @@ module.exports = {
   createSchema,
   updateSchema,
   listSchema,
+  paramsSchema,
 };

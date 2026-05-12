@@ -16,9 +16,13 @@ const update = catchAsync(async (req, res) => {
   const data = await service.update(Number(req.params.id), req.body);
   sendSuccess(res, data, "Department updated");
 });
-
+const remove = catchAsync(async (req, res) => {
+  const data = await service.remove(Number(req.params.id));
+  sendSuccess(res, data, "Department deleted");
+});
 module.exports = {
   list,
   create,
   update,
+  remove,
 };

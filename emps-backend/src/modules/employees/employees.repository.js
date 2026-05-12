@@ -325,7 +325,56 @@ const findUserByEmployeeId = async (employeeId) => {
   });
   return result.recordset[0] || null;
 };
+const hardDeleteEmployeeRelations = async (employeeId, transaction = null) => {
 
+    await query({
+  text: `DELETE FROM EmploymentHistory WHERE EmployeeID = @employeeId`,
+  inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+  transaction,
+});
+
+  await query({
+    text: `DELETE FROM Attendance WHERE EmployeeID = @employeeId`,
+    inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+    transaction,
+  });
+
+  await query({
+    text: `DELETE FROM Leaves WHERE EmployeeID = @employeeId`,
+    inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+    transaction,
+  });
+
+  await query({
+    text: `DELETE FROM Overtime WHERE EmployeeID = @employeeId`,
+    inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+    transaction,
+  });
+
+  await query({
+    text: `DELETE FROM Deductions WHERE EmployeeID = @employeeId`,
+    inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+    transaction,
+  });
+
+  await query({
+    text: `DELETE FROM Payroll WHERE EmployeeID = @employeeId`,
+    inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+    transaction,
+  });
+
+  await query({
+    text: `DELETE FROM Users WHERE EmployeeID = @employeeId`,
+    inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+    transaction,
+  });
+
+  await query({
+    text: `DELETE FROM Employees WHERE EmployeeID = @employeeId`,
+    inputs: [{ name: "employeeId", type: sql.Int, value: employeeId }],
+    transaction,
+  });
+};
 module.exports = {
   list,
   findById,
@@ -341,4 +390,5 @@ module.exports = {
   listHistory,
   createUser,
   findUserByEmployeeId,
+  hardDeleteEmployeeRelations,
 };

@@ -27,9 +27,14 @@ const listSchema = z.object({
   params: z.object({}).optional().default({}),
   query: z.object({}).optional().default({}),
 });
-
+const deleteSchema = z.object({
+  body: z.object({}).optional().default({}),
+  params: idParams,
+  query: z.object({}).optional().default({}),
+});
 module.exports = {
   createSchema,
   updateSchema,
   listSchema,
+  deleteSchema,
 };

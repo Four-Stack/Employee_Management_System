@@ -20,13 +20,19 @@ function WeeklyBarChart({ data }) {
       No attendance data this week
     </div>
   );
-  const max = Math.max(...data.map((d) => d.present), 1);
+  const max = Math.max(
+  ...data.flatMap((d) => [
+    d.present || 0,
+    d.absent || 0
+    ]),
+    1
+  );
   const chartH = 160;
   const gap = Math.floor(432 / data.length);
 
   return (
     <div style={{ padding: "8px 0 0" }}>
-      <svg viewBox={`0 0 ${data.length * gap} ${chartH + 48}`} style={{ width: "100%", overflow: "visible" }}>
+      <svg viewBox={`0 0 ${data.length * gap} ${chartH + 40}`} style={{ width: "100%", overflow: "visible" }}>
         <defs>
           <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#00ff15" />
@@ -49,8 +55,8 @@ function WeeklyBarChart({ data }) {
         {data.map((d, i) => {
           const barW = 28;
           const cx = i * gap + gap / 2;
-          const presentH = Math.max(4, (d.present / max) * chartH);
-          const absentH  = Math.max(4, ((d.absent || 0) / max) * chartH);
+          const presentH = d.present > 0 ? (d.present / max) * chartH : 0;
+          const absentH  = d.absent > 0 ? (d.absent / max) * chartH : 0;
           const r = 6;
           return (
             <g key={d.day}>

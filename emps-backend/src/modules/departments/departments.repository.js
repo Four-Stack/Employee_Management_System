@@ -66,11 +66,57 @@ const updateDepartment = async (departmentId, departmentName) => {
   });
   return result.recordset[0] || null;
 };
+const deleteDepartment = async (departmentId) => {
+  await query({
+    text: `
+      DELETE FROM EmploymentHistory
+      WHERE EmployeeID IN (
+        SELECT EmployeeID FROM Employees
+        WHERE DesignationID IN (
+          SELECT DesignationID FROM Designations WHERE DepartmentID = @departmentId
+        )
+      )
+      OR OldDesignationID IN (
+        SELECT DesignationID FROM Designations WHERE DepartmentID = @departmentId
+      )
+      OR NewDesignationID IN (
+        SELECT DesignationID FROM Designations WHERE DepartmentID = @departmentId
+      )
+    `,
+    inputs: [{ name: "departmentId", type: sql.Int, value: departmentId }],
+  });
 
+  await query({
+    text: `
+      DELETE FROM Employees
+      WHERE DesignationID IN (
+        SELECT DesignationID FROM Designations WHERE DepartmentID = @departmentId
+      )
+    `,
+    inputs: [{ name: "departmentId", type: sql.Int, value: departmentId }],
+  });
+
+  await query({
+    text: `
+      DELETE FROM Designations
+      WHERE DepartmentID = @departmentId
+    `,
+    inputs: [{ name: "departmentId", type: sql.Int, value: departmentId }],
+  });
+
+  await query({
+    text: `
+      DELETE FROM Departments
+      WHERE DepartmentID = @departmentId
+    `,
+    inputs: [{ name: "departmentId", type: sql.Int, value: departmentId }],
+  });
+};
 module.exports = {
   listDepartments,
   findByName,
   createDepartment,
   findById,
   updateDepartment,
+  deleteDepartment,
 };

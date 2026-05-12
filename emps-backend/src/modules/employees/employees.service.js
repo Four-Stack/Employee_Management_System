@@ -137,30 +137,16 @@ const update = async (employeeId, payload, actor) => {
 
 const remove = async (employeeId) => {
   const existing = await repository.findById(employeeId);
-  if (!existing || existing.IsDeleted) {
+
+  if (!existing) {
     throw new ApiError(404, "Employee not found", "EMPLOYEE_NOT_FOUND");
   }
 
-  const dependency = await repository.pendingDependencyCounts(employeeId);
-  if (Number(dependency.PendingLeaves || 0) > 0) {
-    throw new ApiError(
-      409,
-      "Cannot delete employee with pending leaves",
-      "EMPLOYEE_HAS_PENDING_LEAVES"
-    );
-  }
-  if (Number(dependency.PayrollRecords || 0) > 0) {
-    throw new ApiError(
-      409,
-      "Cannot delete employee with payroll history",
-      "EMPLOYEE_HAS_PAYROLL_HISTORY"
-    );
-  }
-
-  return withTransaction(async (transaction) => {
-    await repository.softDelete(employeeId, transaction);
-    return { employeeId, deleted: true };
+  await withTransaction(async (transaction) => {
+    await repository.hardDeleteEmployeeRelations(employeeId, transaction);
   });
+
+  return { success: true };
 };
 
 const setStatus = async (employeeId, employmentStatus) => {

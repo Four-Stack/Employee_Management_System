@@ -108,13 +108,21 @@ const countActiveEmployeesByDesignation = async (designationId) => {
 const remove = async (designationId) => {
   await query({
     text: `
+      DELETE FROM EmploymentHistory
+      WHERE OldDesignationID = @designationId
+         OR NewDesignationID = @designationId
+    `,
+    inputs: [{ name: "designationId", type: sql.Int, value: designationId }],
+  });
+
+  await query({
+    text: `
       DELETE FROM Designations
       WHERE DesignationID = @designationId
     `,
     inputs: [{ name: "designationId", type: sql.Int, value: designationId }],
   });
 };
-
 module.exports = {
   list,
   findById,
