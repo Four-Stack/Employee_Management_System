@@ -183,23 +183,12 @@ const PayrollPage = () => {
           const bankList = banks || [];
           setBankAccounts(bankList);
 
-          // If history rows exist for the current period, payroll is already processed.
-          // Advance processForm to next month ONCE here so loadPreview never sees the
-          // processed month and never flips isPayrollProcessed back to false.
-          const alreadyProcessed = Array.isArray(history) && history.length > 0;
-          setIsPayrollProcessed(alreadyProcessed);
-
+          // Keep the table showing current period history on first load.
+          // The processed/not-processed lock is checked separately for whichever
+          // month/year is currently selected in the form.
           if (bankList.length > 0) {
             setSelectedBank(bankList[0]);
-            if (alreadyProcessed) {
-              const np = nextPeriod(period.month, period.year);
-              setProcessForm(_ => ({ month: np.month, year: np.year, bankAccountId: String(bankList[0].BankAccountID) }));
-            } else {
-              setProcessForm(p => ({ ...p, bankAccountId: String(bankList[0].BankAccountID) }));
-            }
-          } else if (alreadyProcessed) {
-            const np = nextPeriod(period.month, period.year);
-            setProcessForm(_ => ({ month: np.month, year: np.year, bankAccountId: "" }));
+            setProcessForm(p => ({ ...p, bankAccountId: String(bankList[0].BankAccountID) }));
           }
 
           const pending = (Array.isArray(deductions) ? deductions : []).filter(d => d.DeductionStatus === "Pending");
@@ -215,6 +204,29 @@ const PayrollPage = () => {
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!canProcess) return;
+    let cancelled = false;
+
+    const checkSelectedPeriod = async () => {
+      const month = Number(processForm.month);
+      const year = Number(processForm.year);
+      if (!month || !year) return;
+
+      try {
+        const rows = await api.payrollHistory({ month, year });
+        if (!cancelled) {
+          setIsPayrollProcessed(Array.isArray(rows) && rows.length > 0);
+        }
+      } catch {
+        if (!cancelled) setIsPayrollProcessed(false);
+      }
+    };
+
+    checkSelectedPeriod();
+    return () => { cancelled = true; };
+  }, [api, canProcess, processForm.month, processForm.year]);
 
   const handleBankChange = (id) => {
     setProcessForm(p => ({ ...p, bankAccountId: id }));
@@ -485,8 +497,8 @@ const PayrollPage = () => {
           <div className="banner banner-success">
             <span className="banner-icon">✅</span>
             <p>
-              <strong>Payroll for {monthLabel(period.month, period.year)} has already been processed.</strong>{" "}
-              The form has been moved to the next month.
+              <strong>Payroll for {currentPeriodLabel} has already been processed.</strong>{" "}
+              Select another month if you want to process a different salary run.
             </p>
           </div>
         )}
@@ -610,14 +622,14 @@ const PayrollPage = () => {
           <div className="controls-row">
             <div className="form-field">
               <label className="form-label">Month</label>
-              <select className="pr-select" value={processForm.month} onChange={e => { setProcessForm(p => ({ ...p, month: e.target.value })); setIsPayrollProcessed(false); }}>
+              <select className="pr-select" value={processForm.month} onChange={e => setProcessForm(p => ({ ...p, month: e.target.value }))}>
                 {MONTH_NAMES.map((n, i) => <option key={i} value={i + 1}>{n}</option>)}
               </select>
             </div>
 
             <div className="form-field">
               <label className="form-label">Year</label>
-              <input className="pr-input" type="number" min="2000" value={processForm.year} onChange={e => { setProcessForm(p => ({ ...p, year: e.target.value })); setIsPayrollProcessed(false); }} />
+              <input className="pr-input" type="number" min="2000" value={processForm.year} onChange={e => setProcessForm(p => ({ ...p, year: e.target.value }))} />
             </div>
 
             <div className={`form-field form-field-grow`}>

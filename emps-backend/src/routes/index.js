@@ -13,7 +13,6 @@ const deductionTypeRoutes = require("../modules/deductionTypes/deductionTypes.ro
 const deductionRoutes = require("../modules/deductions/deductions.routes");
 const payrollRoutes = require("../modules/payroll/payroll.routes");
 const bankAccountRoutes = require("../modules/companyBankAccounts/bankAccounts.routes");
-const fundRequestRoutes = require("../modules/fundRequests/fundRequests.routes");
 const dashboardRoutes = require("../modules/dashboard/dashboard.routes");
 
 const router = express.Router();
@@ -33,7 +32,6 @@ router.use("/deduction-types", deductionTypeRoutes);
 router.use("/deductions", deductionRoutes);
 router.use("/payroll", payrollRoutes);
 router.use("/bank-accounts", bankAccountRoutes);
-router.use("/fund-requests", fundRequestRoutes);
 router.use("/dashboard", dashboardRoutes);
 
 module.exports = router;
