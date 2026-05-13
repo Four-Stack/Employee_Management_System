@@ -651,7 +651,7 @@ const S = {
   table:       { width: '100%', borderCollapse: 'collapse' },
   th:          { padding: '12px 16px', textAlign: 'left', fontSize: 12, fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.06em', borderBottom: '1px solid #f1f5f9', background: '#fafafa' },
   td:          { padding: '14px 16px', fontSize: 14, color: '#1e293b', borderBottom: '1px solid #f8fafc', verticalAlign: 'middle' },
-  rowAlt:      { background: '#fafbfc' },
+  rowAlt:      { background: '#f1f1f1' },
   avatar:      { width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 13, fontWeight: 700, flexShrink: 0 },
   empName:     { fontSize: 14, fontWeight: 600, color: '#1e293b' },
   empCode:     { fontSize: 12, color: '#94a3b8', marginTop: 1 },
