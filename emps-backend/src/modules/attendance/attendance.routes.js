@@ -9,6 +9,135 @@ const auth       = require("../../middlewares/auth");
 
 const VALID_STATUSES = ["Present", "Absent", "Late", "Leave"];
 
+const AUTO_DEDUCTION_CONFIG = {
+  Late:   { typeName: "Late Penalty",      amount: 200, notePrefix: "Auto: Late attendance" },
+  Absent: { typeName: "Absent Deduction",  amount: 500, notePrefix: "Auto: Absent attendance" },
+};
+
+const formatSqlDate = (value) => {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+};
+
+const ensureDeductionType = async (transaction, typeName) => {
+  const found = await transaction.request()
+    .input("typeName", sql.VarChar(50), typeName)
+    .query(`SELECT DeductionTypeID FROM DeductionTypes WHERE TypeName = @typeName`);
+
+  if (found.recordset.length > 0) return found.recordset[0].DeductionTypeID;
+
+  await transaction.request()
+    .input("typeName", sql.VarChar(50), typeName)
+    .query(`INSERT INTO DeductionTypes (TypeName, IsActive) VALUES (@typeName, 1)`);
+
+  const created = await transaction.request()
+    .input("typeName", sql.VarChar(50), typeName)
+    .query(`SELECT DeductionTypeID FROM DeductionTypes WHERE TypeName = @typeName`);
+
+  return created.recordset[0].DeductionTypeID;
+};
+
+const waiveAutoDeductionsForStatus = async (transaction, employeeId, date, status) => {
+  const cfg = AUTO_DEDUCTION_CONFIG[status];
+  if (!cfg) return 0;
+
+  const typeId = await ensureDeductionType(transaction, cfg.typeName);
+  const result = await transaction.request()
+    .input("empId", sql.Int, employeeId)
+    .input("typeId", sql.Int, typeId)
+    .input("date", sql.Date, date)
+    .query(`UPDATE Deductions
+            SET DeductionStatus = 'Waived',
+                IsWaived = 1,
+                UpdatedAt = SYSUTCDATETIME()
+            WHERE EmployeeID = @empId
+              AND DeductionTypeID = @typeId
+              AND DeductionDate = @date
+              AND ISNULL(DeductionStatus, 'Pending') <> 'Waived'`);
+
+  return result.rowsAffected?.[0] || 0;
+};
+
+const ensureOneAppliedAutoDeduction = async (transaction, employeeId, date, status) => {
+  const cfg = AUTO_DEDUCTION_CONFIG[status];
+  if (!cfg) return { created: 0, applied: 0, waivedDuplicates: 0 };
+
+  const typeId = await ensureDeductionType(transaction, cfg.typeName);
+  const dateStr = formatSqlDate(date);
+
+  const existing = await transaction.request()
+    .input("empId", sql.Int, employeeId)
+    .input("typeId", sql.Int, typeId)
+    .input("date", sql.Date, date)
+    .query(`SELECT DeductionID, DeductionStatus
+            FROM Deductions
+            WHERE EmployeeID = @empId
+              AND DeductionTypeID = @typeId
+              AND DeductionDate = @date
+            ORDER BY DeductionID ASC`);
+
+  const rows = existing.recordset || [];
+
+  if (rows.length === 0) {
+    await transaction.request()
+      .input("empId", sql.Int, employeeId)
+      .input("typeId", sql.Int, typeId)
+      .input("amount", sql.Decimal(10, 2), cfg.amount)
+      .input("date", sql.Date, date)
+      .input("note", sql.VarChar(500), `${cfg.notePrefix} on ${dateStr}`)
+      .query(`INSERT INTO Deductions (EmployeeID, DeductionTypeID, Amount, DeductionDate, Note, IsRecurring, DeductionStatus, IsWaived)
+              VALUES (@empId, @typeId, @amount, @date, @note, 0, 'Applied', 0)`);
+    return { created: 1, applied: 1, waivedDuplicates: 0 };
+  }
+
+  const keepId = rows[0].DeductionID;
+  await transaction.request()
+    .input("id", sql.Int, keepId)
+    .input("amount", sql.Decimal(10, 2), cfg.amount)
+    .input("note", sql.VarChar(500), `${cfg.notePrefix} on ${dateStr}`)
+    .query(`UPDATE Deductions
+            SET Amount = @amount,
+                Note = @note,
+                DeductionStatus = 'Applied',
+                IsWaived = 0,
+                UpdatedAt = SYSUTCDATETIME()
+            WHERE DeductionID = @id`);
+
+  let waivedDuplicates = 0;
+  if (rows.length > 1) {
+    const ids = rows.slice(1).map(r => Number(r.DeductionID)).filter(Boolean).join(",");
+    if (ids) {
+      const duplicateResult = await transaction.request()
+        .query(`UPDATE Deductions
+                SET DeductionStatus = 'Waived',
+                    IsWaived = 1,
+                    UpdatedAt = SYSUTCDATETIME()
+                WHERE DeductionID IN (${ids})`);
+      waivedDuplicates = duplicateResult.rowsAffected?.[0] || 0;
+    }
+  }
+
+  return { created: 0, applied: 1, waivedDuplicates };
+};
+
+const syncAttendanceDeductions = async (transaction, employeeId, date, newStatus) => {
+  const totals = { created: 0, applied: 0, waived: 0, waivedDuplicates: 0 };
+
+  for (const status of Object.keys(AUTO_DEDUCTION_CONFIG)) {
+    if (status !== newStatus) {
+      totals.waived += await waiveAutoDeductionsForStatus(transaction, employeeId, date, status);
+    }
+  }
+
+  const ensured = await ensureOneAppliedAutoDeduction(transaction, employeeId, date, newStatus);
+  totals.created += ensured.created;
+  totals.applied += ensured.applied;
+  totals.waivedDuplicates += ensured.waivedDuplicates;
+
+  return totals;
+};
+
+
 // ── POST /api/attendance/mark ──────────────────────────────────────────────────
 // Enhanced from files3: supports Notes + LateMarkTime per entry, returns inserted/updated/skipped counts
 router.post("/mark", auth, catchAsync(async (req, res) => {
@@ -29,6 +158,7 @@ router.post("/mark", auth, catchAsync(async (req, res) => {
 
   const result = await withTransaction(async (transaction) => {
     let inserted = 0, updated = 0, skipped = 0;
+    const deductionSync = { created: 0, applied: 0, waived: 0, waivedDuplicates: 0 };
 
     for (const entry of entries) {
       const { employeeId, status, notes = null, lateMarkTime = null } = entry;
@@ -68,9 +198,15 @@ router.post("/mark", auth, catchAsync(async (req, res) => {
                   VALUES (@empId, @aDate, @status, @notes, @lateMarkTime)`);
         inserted++;
       }
+
+      const sync = await syncAttendanceDeductions(transaction, employeeId, date, status);
+      deductionSync.created += sync.created;
+      deductionSync.applied += sync.applied;
+      deductionSync.waived += sync.waived;
+      deductionSync.waivedDuplicates += sync.waivedDuplicates;
     }
 
-    return { date, inserted, updated, skipped, totalEntries: entries.length };
+    return { date, inserted, updated, skipped, totalEntries: entries.length, deductionSync };
   });
 
   sendSuccess(res, result, "Attendance marked", 201);

@@ -30,6 +30,7 @@ const TABS = ['Mark Attendance', 'View History', 'Working Days'];
 const LATE_DEDUCTION_AMOUNT = 200;
 // Default absent deduction — user can override in the UI (0 = disabled)
 const DEFAULT_ABSENT_DEDUCTION = 500;
+const DEFAULT_LEAVE_DEDUCTION = 500;
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 function getInitials(name = '') {
@@ -50,6 +51,71 @@ function buildDefaultRowState(employees) {
     lateTimes[e.EmployeeID] = '';
   });
   return { statuses, notes, lateTimes };
+}
+
+function sameIsoDate(a, b) {
+  return String(a || '').slice(0, 10) === String(b || '').slice(0, 10);
+}
+
+async function findOrCreateDeductionType(api, preferredName, keywords) {
+  const matchType = (types) => types.find(t => {
+    const name = (t.TypeName || '').toLowerCase();
+    return keywords.some(keyword => name.includes(keyword));
+  });
+
+  let types = await api.listDeductionTypes({ includeInactive: false });
+  let type = matchType(types);
+  if (type) return type;
+
+  try {
+    await api.createDeductionType({ typeName: preferredName, isActive: true });
+    types = await api.listDeductionTypes({ includeInactive: false });
+    type = matchType(types);
+    if (type) return type;
+  } catch {
+    // HR users may not be allowed to create master-data types; surface a clear submit message below.
+  }
+
+  return null;
+}
+
+async function createAndApplyAttendanceDeductions(api, {
+  entries,
+  type,
+  amount,
+  deductionDate,
+  noteForEntry,
+}) {
+  if (!type || entries.length === 0 || amount <= 0) return 0;
+
+  const date = new Date(deductionDate);
+  const month = date.getMonth() + 1;
+  const year = date.getFullYear();
+  const existing = await api.listDeductions({ month, year });
+
+  const results = await Promise.allSettled(entries.map(async (entry) => {
+    const current = existing.find(d =>
+      Number(d.EmployeeID) === Number(entry.employeeId) &&
+      Number(d.DeductionTypeID) === Number(type.DeductionTypeID) &&
+      sameIsoDate(d.DeductionDate, deductionDate)
+    );
+
+    const deduction = current || await api.createDeduction({
+      employeeId:      entry.employeeId,
+      deductionTypeId: type.DeductionTypeID,
+      amount,
+      deductionDate,
+      note:            noteForEntry(entry),
+    });
+
+    const status = deduction.Status || deduction.DeductionStatus;
+    if (deduction.DeductionID && status !== 'Applied') {
+      await api.acceptDeduction(deduction.DeductionID);
+    }
+    return deduction;
+  }));
+
+  return results.filter(r => r.status === 'fulfilled').length;
 }
 
 // ── component ──────────────────────────────────────────────────────────────────
@@ -189,78 +255,76 @@ const AttendancePage = () => {
       const result = await api.markAttendance({ date: markDate, overwrite: true, entries });
       setDateHasData(true);
 
-      // Auto-create late deductions for "Late" employees
+      const baseMessage = `Attendance saved (${result.inserted} new, ${result.updated} updated).`;
+      const deductionMessages = [];
+
+      // Auto-create and apply late deductions for "Late" employees
       const lateEntries = entries.filter(e => e.status === 'Late');
       if (lateEntries.length > 0) {
         try {
-          const types    = await api.listDeductionTypes({ includeInactive: false });
-          const lateType = types.find(t =>
-            t.TypeName?.toLowerCase().includes('late') || t.TypeName?.toLowerCase().includes('penalty')
-          );
-
+          const lateType = await findOrCreateDeductionType(api, 'Late Penalty', ['late', 'penalty']);
           if (lateType) {
-            await Promise.allSettled(
-              lateEntries.map(entry =>
-                api.createDeduction({
-                  employeeId:     entry.employeeId,
-                  deductionTypeId: lateType.DeductionTypeID,
-                  amount:          LATE_DEDUCTION_AMOUNT,
-                  deductionDate:   markDate,
-                  note: `Late attendance on ${markDate}${entry.lateMarkTime ? ` (check-in: ${entry.lateMarkTime})` : ''}`,
-                })
-              )
-            );
-            setMessage(
-              `Attendance saved (${result.inserted} new, ${result.updated} updated). ` +
-              `${lateEntries.length} late deduction(s) of PKR ${LATE_DEDUCTION_AMOUNT} added.`
-            );
+            const succeeded = await createAndApplyAttendanceDeductions(api, {
+              entries: lateEntries,
+              type: lateType,
+              amount: LATE_DEDUCTION_AMOUNT,
+              deductionDate: markDate,
+              noteForEntry: entry => `Late attendance on ${markDate}${entry.lateMarkTime ? ` (check-in: ${entry.lateMarkTime})` : ''}`,
+            });
+            deductionMessages.push(`${succeeded} late deduction(s) of PKR ${LATE_DEDUCTION_AMOUNT} applied.`);
           } else {
-            setMessage(
-              `Attendance saved (${result.inserted} new, ${result.updated} updated). ` +
-              `${lateEntries.length} employee(s) marked Late — add a "Late Penalty" deduction type to auto-deduct.`
-            );
+            deductionMessages.push(`${lateEntries.length} employee(s) marked Late — add a "Late Penalty" deduction type to auto-deduct.`);
           }
         } catch {
-          setMessage(`Attendance saved. Could not auto-create late deductions.`);
+          deductionMessages.push('Could not auto-create late deductions.');
         }
-      } else {
-        setMessage(`Attendance saved (${result.inserted} new, ${result.updated} updated).`);
       }
 
-      // Auto-create absent deductions if amount is configured (> 0)
+      // Auto-create and apply absent deductions if amount is configured (> 0)
       const absentEntries = entries.filter(e => e.status === 'Absent');
       if (absentEntries.length > 0 && absentDeductionAmount > 0) {
         try {
-          const types      = await api.listDeductionTypes({ includeInactive: false });
-          const absentType = types.find(t =>
-            t.TypeName?.toLowerCase().includes('absent')
-          );
-
+          const absentType = await findOrCreateDeductionType(api, 'Absent Deduction', ['absent', 'absence']);
           if (absentType) {
-            const results = await Promise.allSettled(
-              absentEntries.map(entry =>
-                api.createDeduction({
-                  employeeId:      entry.employeeId,
-                  deductionTypeId: absentType.DeductionTypeID,
-                  amount:          absentDeductionAmount,
-                  deductionDate:   markDate,
-                  note:            `Absent on ${markDate}`,
-                })
-              )
-            );
-            const succeeded = results.filter(r => r.status === 'fulfilled').length;
-            setMessage(prev =>
-              prev + ` ${succeeded} absent deduction(s) of PKR ${absentDeductionAmount} added.`
-            );
+            const succeeded = await createAndApplyAttendanceDeductions(api, {
+              entries: absentEntries,
+              type: absentType,
+              amount: absentDeductionAmount,
+              deductionDate: markDate,
+              noteForEntry: () => `Absent on ${markDate}`,
+            });
+            deductionMessages.push(`${succeeded} absent deduction(s) of PKR ${absentDeductionAmount} applied.`);
           } else {
-            setMessage(prev =>
-              prev + ` ${absentEntries.length} employee(s) marked Absent — add an "Absent Deduction" deduction type to auto-deduct.`
-            );
+            deductionMessages.push(`${absentEntries.length} employee(s) marked Absent — add an "Absent Deduction" deduction type to auto-deduct.`);
           }
         } catch {
-          setMessage(prev => prev + ` Could not auto-create absent deductions.`);
+          deductionMessages.push('Could not auto-create absent deductions.');
         }
       }
+
+      // Auto-create and apply leave deductions when attendance is marked as Leave.
+      const leaveEntries = entries.filter(e => e.status === 'Leave');
+      if (leaveEntries.length > 0 && DEFAULT_LEAVE_DEDUCTION > 0) {
+        try {
+          const leaveType = await findOrCreateDeductionType(api, 'Leave Deduction', ['leave']);
+          if (leaveType) {
+            const succeeded = await createAndApplyAttendanceDeductions(api, {
+              entries: leaveEntries,
+              type: leaveType,
+              amount: DEFAULT_LEAVE_DEDUCTION,
+              deductionDate: markDate,
+              noteForEntry: () => `Leave on ${markDate}`,
+            });
+            deductionMessages.push(`${succeeded} leave deduction(s) of PKR ${DEFAULT_LEAVE_DEDUCTION} applied.`);
+          } else {
+            deductionMessages.push(`${leaveEntries.length} employee(s) marked Leave — add a "Leave Deduction" deduction type to auto-deduct.`);
+          }
+        } catch {
+          deductionMessages.push('Could not auto-create leave deductions.');
+        }
+      }
+
+      setMessage([baseMessage, ...deductionMessages].join(' '));
     } catch (err) {
       setError(toReadableError(err));
     } finally {
@@ -467,6 +531,11 @@ const AttendancePage = () => {
             {statusCounts['Absent'] > 0 && absentDeductionAmount > 0 && (
               <span style={{ fontSize: 12, color: '#dc2626' }}>
                 🚫 {statusCounts['Absent']} absent deduction(s) of PKR {absentDeductionAmount} each will be added
+              </span>
+            )}
+            {statusCounts['Leave'] > 0 && DEFAULT_LEAVE_DEDUCTION > 0 && (
+              <span style={{ fontSize: 12, color: '#4f46e5' }}>
+                {statusCounts['Leave']} leave deduction(s) of PKR {DEFAULT_LEAVE_DEDUCTION} each will be added
               </span>
             )}
             {/* Configurable absent deduction amount */}
