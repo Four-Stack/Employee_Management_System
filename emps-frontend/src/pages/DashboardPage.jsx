@@ -298,7 +298,7 @@ const DashboardPage = () => {
       {error && <p style={{ color:"#dc2626", background:"#fef2f2", padding:"10px 16px", borderRadius:10, fontSize:13 }}>{error}</p>}
 
       {/* ── Stat Cards ── */}
-      <div style={{ display:"flex", gap:16, flexWrap:"wrap" }}>
+      <div style={{ display:"flex", gap:22, flexWrap:"wrap" }}>
         {user?.role !== ROLES.EMPLOYEE && (
           <StatCard
             label="Total Employees"
@@ -337,7 +337,7 @@ const DashboardPage = () => {
 
       {/* ── Four Dashboard Grids ── */}
       {user?.role !== ROLES.EMPLOYEE && (
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(2, minmax(320px, 1fr))", gap:20 }}>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(2, minmax(320px, 1fr))", gap:22 }}>
           <DashboardGridCard title="Weekly Attendance" subtitle="Present vs Absent — this week" minHeight={330}>
             <WeeklyBarChart data={weeklyData} />
           </DashboardGridCard>
