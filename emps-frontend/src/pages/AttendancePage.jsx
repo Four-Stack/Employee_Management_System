@@ -486,6 +486,7 @@ const AttendancePage = () => {
               )}
             </div>
           </div>
+          
         </div>
       )}
 

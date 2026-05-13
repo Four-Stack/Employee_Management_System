@@ -52,21 +52,44 @@ const getSummaryStats = async () => {
  * so the dashboard can be loaded with one HTTP request.
  */
 const getDashboardData = async () => {
-  const [summary, weeklyAttendance, departmentAttendance, latestLeaves] =
-    await Promise.all([
-      getSummaryStats(),
-      getWeeklyAttendance(),
-      getDepartmentAttendance(),
-      getLatestLeaveRequests(),
-    ]);
+      const [
+        summary,
+        weeklyAttendance,
+        departmentAttendance,
+        latestLeaves,
+        recentActivity,
+      ] = await Promise.all([
+        getSummaryStats(),
+        getWeeklyAttendance(),
+        getDepartmentAttendance(),
+        getLatestLeaveRequests(),
+        getRecentActivity(),
+      ]);
 
-  return { summary, weeklyAttendance, departmentAttendance, latestLeaves };
+      return {
+        summary,
+        weeklyAttendance,
+        departmentAttendance,
+        latestLeaves,
+        recentActivity,
+      };
 };
+const getRecentActivity = async () => {
+  const rows = await repository.recentActivity();
 
+  return rows.map((r) => ({
+    type: r.Type,
+    title: r.Title,
+    description: r.Description,
+    date: r.ActivityDate,
+    tone: r.Tone,
+  }));
+};
 module.exports = {
   getWeeklyAttendance,
   getDepartmentAttendance,
   getLatestLeaveRequests,
   getSummaryStats,
+  getRecentActivity,
   getDashboardData,
 };

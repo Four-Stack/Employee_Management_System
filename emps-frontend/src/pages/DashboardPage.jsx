@@ -13,6 +13,14 @@ const STATUS_COLOR = {
   Rejected: { bg: "#fef2f2", text: "#b91c1c", dot: "#ef4444" },
 };
 
+const ACTIVITY_STYLE = {
+  success: { bg: "#f0fdf4", text: "#15803d", dot: "#22c55e", icon: "✓" },
+  warning: { bg: "#fffbeb", text: "#b45309", dot: "#f59e0b", icon: "!" },
+  danger:  { bg: "#fef2f2", text: "#b91c1c", dot: "#ef4444", icon: "×" },
+  muted:   { bg: "#f8fafc", text: "#64748b", dot: "#94a3b8", icon: "–" },
+  info:    { bg: "#eff6ff", text: "#1d4ed8", dot: "#2563eb", icon: "i" },
+};
+
 /* ─── WeeklyBarChart ─────────────────────────────────────────────── */
 function WeeklyBarChart({ data }) {
   if (!data || data.length === 0) return (
@@ -151,6 +159,39 @@ function StatCard({ label, value, sub, icon, accentColor, onClick }) {
   );
 }
 
+/* ─── DashboardGridCard ─────────────────────────────────────────── */
+function DashboardGridCard({ title, subtitle, action, children, minHeight = 300 }) {
+  return (
+    <div style={{ background:"#fff", borderRadius:20, padding:"24px 28px", boxShadow:"0 2px 16px rgba(15,23,42,0.06)", border:"1.5px solid #f1f5f9", minHeight, display:"flex", flexDirection:"column" }}>
+      <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", marginBottom:16, gap:12 }}>
+        <div>
+          <h3 style={{ margin:0, fontSize:15, fontWeight:700, color:"#0f172a" }}>{title}</h3>
+          {subtitle && <p style={{ margin:"4px 0 0", fontSize:14, color:"#303030" }}>{subtitle}</p>}
+        </div>
+        {action}
+      </div>
+      <div style={{ flex:1 }}>{children}</div>
+    </div>
+  );
+}
+
+/* ─── RecentActivityItem ────────────────────────────────────────── */
+function RecentActivityItem({ item }) {
+  const st = ACTIVITY_STYLE[item.tone] || ACTIVITY_STYLE.info;
+  return (
+    <div style={{ display:"flex", alignItems:"flex-start", gap:12, padding:"11px 0", borderBottom:"1px solid #f1f5f9" }}>
+      <div style={{ width:30, height:30, borderRadius:10, background:st.bg, color:st.text, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13, flexShrink:0 }}>
+        {st.icon}
+      </div>
+      <div style={{ flex:1, minWidth:0 }}>
+        <p style={{ margin:0, fontWeight:700, fontSize:13, color:"#0f172a", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{item.title}</p>
+        <p style={{ margin:"3px 0 0", fontSize:12, color:"#64748b", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{item.description}</p>
+      </div>
+      <span style={{ fontSize:11, color:"#94a3b8", fontWeight:600, whiteSpace:"nowrap", marginTop:2 }}>{formatDate(item.date)}</span>
+    </div>
+  );
+}
+
 /* ─── LeaveTodoItem ──────────────────────────────────────────────── */
 function LeaveTodoItem({ name, type, dates, days, status }) {
   const sc = STATUS_COLOR[status] || STATUS_COLOR.Pending;
@@ -184,6 +225,7 @@ const DashboardPage = () => {
   const [weeklyData, setWeeklyData]     = useState([]);
   const [deptData, setDeptData]         = useState([]);
   const [latestLeaves, setLatestLeaves] = useState([]);
+  const [recentActivity, setRecentActivity] = useState([]);
   const [totalNet, setTotalNet]         = useState(0);
 
   useEffect(() => {
@@ -213,6 +255,9 @@ const DashboardPage = () => {
 
             // Latest leave requests — API returns full leave objects
             setLatestLeaves(dashData.latestLeaves || []);
+
+            // Recent activity — backend builds this from payroll, leave, attendance, and employee tables
+            setRecentActivity(dashData.recentActivity || []);
 
             // Payroll total for this period
             const net = (payroll || []).reduce((s, r) => s + Number(r.NetSalary || 0), 0);
@@ -290,53 +335,57 @@ const DashboardPage = () => {
         )}
       </div>
 
-      {/* ── Charts ── */}
+      {/* ── Four Dashboard Grids ── */}
       {user?.role !== ROLES.EMPLOYEE && (
-        <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:20 }}>
-          <div style={{ background:"#fff", borderRadius:20, padding:"24px 28px", boxShadow:"0 2px 16px rgba(15,23,42,0.06)", border:"1.5px solid #f1f5f9" }}>
-            <h3 style={{ margin:0, fontSize:15, fontWeight:700, color:"#0f172a" }}>Weekly Attendance</h3>
-            <p style={{ margin:"4px 0 16px", fontSize:16, color:"#303030" }}>Present vs Absent — this week</p>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(2, minmax(320px, 1fr))", gap:20 }}>
+          <DashboardGridCard title="Weekly Attendance" subtitle="Present vs Absent — this week" minHeight={330}>
             <WeeklyBarChart data={weeklyData} />
-          </div>
-          <div style={{ background:"#fff", borderRadius:20, padding:"24px 28px", boxShadow:"0 2px 16px rgba(15,23,42,0.06)", border:"1.5px solid #f1f5f9" }}>
-            <h3 style={{ margin:0, fontSize:15, fontWeight:700, color:"#0f172a" }}>Attendance by Department</h3>
-            <p style={{ margin:"4px 0 16px", fontSize:16, color:"#303030" }}>{period.month}/{period.year} — present days</p>
+          </DashboardGridCard>
+
+          <DashboardGridCard title="Attendance by Department" subtitle={`${period.month}/${period.year} — present days`} minHeight={330}>
             {deptData.length > 0
               ? <DeptPieChart data={deptData} />
               : <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:180, color:"#cbd5e1", fontSize:13 }}>No department data</div>
             }
-          </div>
+          </DashboardGridCard>
+
+          <DashboardGridCard title="Recent Activity" subtitle="Latest site actions" minHeight={330}>
+            {recentActivity.length > 0
+              ? <div style={{ maxHeight:245, overflowY:"auto", paddingRight:4 }}>
+                  {recentActivity.map((item, idx) => <RecentActivityItem key={`${item.type}-${item.date}-${idx}`} item={item} />)}
+                </div>
+              : <p style={{ textAlign:"center", color:"#cbd5e1", fontSize:13, padding:"72px 0" }}>No recent activity found.</p>
+            }
+          </DashboardGridCard>
+
+          <DashboardGridCard
+            title="Leave Requests"
+            subtitle="Latest pending approvals"
+            minHeight={330}
+            action={
+              <button onClick={() => navigate("/leaves")} style={{ padding:"7px 16px", borderRadius:10, border:"1.5px solid #e2e8f0", background:"#fff", color:"#2563eb", fontSize:12, fontWeight:600, cursor:"pointer" }}>
+                View All →
+              </button>
+            }
+          >
+            {latestLeaves.length > 0
+              ? <div style={{ maxHeight:245, overflowY:"auto", paddingRight:4 }}>
+                  {latestLeaves.map(l => (
+                    <LeaveTodoItem
+                      key={l.leaveId}
+                      name={l.employeeName}
+                      type={l.leaveType}
+                      dates={`${formatDate(l.startDate)} – ${formatDate(l.endDate)}`}
+                      days={l.totalDays}
+                      status={l.status}
+                    />
+                  ))}
+                </div>
+              : <p style={{ textAlign:"center", color:"#cbd5e1", fontSize:13, padding:"72px 0" }}>No leave requests found.</p>
+            }
+          </DashboardGridCard>
         </div>
       )}
-
-      {/* ── Leave Requests ── */}
-      {user?.role !== ROLES.EMPLOYEE && (
-        <div style={{ background:"#fff", borderRadius:20, padding:"24px 28px", boxShadow:"0 2px 16px rgba(15,23,42,0.06)", border:"1.5px solid #f1f5f9" }}>
-          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:18 }}>
-            <div>
-              <h3 style={{ margin:0, fontSize:15, fontWeight:700, color:"#0f172a" }}>Leave Requests</h3>
-              <p style={{ margin:"4px 0 0", fontSize:14, color:"#303030" }}>Latest pending approvals</p>
-            </div>
-            <button onClick={() => navigate("/leaves")} style={{ padding:"7px 16px", borderRadius:10, border:"1.5px solid #e2e8f0", background:"#fff", color:"#2563eb", fontSize:12, fontWeight:600, cursor:"pointer" }}>
-              View All →
-            </button>
-          </div>
-          {latestLeaves.length > 0
-            ? latestLeaves.map(l => (
-                <LeaveTodoItem
-                  key={l.leaveId}
-                  name={l.employeeName}
-                  type={l.leaveType}
-                  dates={`${formatDate(l.startDate)} – ${formatDate(l.endDate)}`}
-                  days={l.totalDays}
-                  status={l.status}
-                />
-              ))
-            : <p style={{ textAlign:"center", color:"#cbd5e1", fontSize:13, padding:"32px 0" }}>No leave requests found.</p>
-          }
-        </div>
-      )}
-
       
     </div>
   );

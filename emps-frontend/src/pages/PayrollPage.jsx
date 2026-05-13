@@ -534,24 +534,6 @@ const PayrollPage = () => {
         )}
       </div>
 
-      {/* ── Stats Grid ── */}
-      {canProcess && (
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 8 }}>
-          <button
-            onClick={loadPreview}
-            disabled={previewLoading}
-            style={{
-              display: "flex", alignItems: "center", gap: 6,
-              padding: "6px 14px", borderRadius: 8, border: "1px solid #e2e8f0",
-              background: "#f8fafc", color: "#475569", fontSize: 13,
-              fontWeight: 600, cursor: previewLoading ? "not-allowed" : "pointer",
-              opacity: previewLoading ? 0.6 : 1,
-            }}
-          >
-            🔄 {previewLoading ? "Refreshing…" : "Refresh Preview"}
-          </button>
-        </div>
-      )}
       {canProcess && (
         <div className="stats-grid" style={{ animationDelay: "60ms" }}>
           <div className="stat-card stat-purple">
@@ -595,7 +577,11 @@ const PayrollPage = () => {
               { label: "Attendance\nVerified",   done: true,               active: false },
               { label: "Deductions\nApplied",    done: pendingCount === 0, active: false },
               { label: "Overtime\nCalculated",   done: true,               active: false },
-              { label: "Process\nPayroll",       done: false,              active: true  },
+              {
+                label: "Process\nPayroll",
+                done: isPayrollProcessed,
+                active: !isPayrollProcessed
+              },
             ].map((step, i, arr) => (
               <div key={i} className="step-wrap">
                 <div className="step">
