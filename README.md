@@ -2,7 +2,7 @@
 
 A backend-first Employee Management and Payroll System built with Express.js, Node.js, SQL Server, and React. The system covers employee records, attendance, leave management, overtime, deductions, and payroll processing with role-based access control.
 
-📹[Demo Video :](https://youtu.be/5elZ20GtY3E?si=Q9Kl0CVA3Vmw6jOw)
+[Demo Video](https://youtu.be/5elZ20GtY3E?si=Q9Kl0CVA3Vmw6jOw)
 
 ---
 
